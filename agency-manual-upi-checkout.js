@@ -18,6 +18,7 @@
       if(bookingError||!booking||!['approved','confirmed'].includes(String(booking.status||'').toLowerCase())||booking.hotel_id||booking.booking_type==='taxi'){
         status('This approved Agency booking is not available for manual-UPI checkout.',true);return;
       }
+      bookingAgencyId=booking.agency_id;
       if(!/^\d+$/.test(String(booking.package_id||''))){status('This booking is not linked to an eligible Agency package.',true);return;}
       const {data:manifest,error:manifestError}=await client.from('customer_passenger_manifests')
         .select('leader_traveler_name,whatsapp_mobile_number,total_passengers')
@@ -56,10 +57,8 @@
     const today=new Date();$('travel-date').min=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
     $('checkout-form').addEventListener('submit',submit);
   }
-  function pkgAgencyMismatch(data,bookingId){
-    // The RPC independently verifies the booking/package/agency relationship.
-    // This client-side guard is only an early, friendly check.
-    return !data.agency_id;
+  function pkgAgencyMismatch(data){
+    return !data.agency_id || String(data.agency_id)!==String(bookingAgencyId);
   }
   async function submit(e){
     e.preventDefault();if(!pkg)return;
