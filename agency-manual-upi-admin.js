@@ -9,21 +9,51 @@
   const phoneForWa = (value) => { let p=String(value||'').replace(/\D/g,''); if(p.length===10)p='91'+p; return /^91[6-9]\d{9}$/.test(p)?p:''; };
   const wa = (phone, text) => { const p=phoneForWa(phone); if(!p){msg('A valid WhatsApp phone number is unavailable for this contact.',true);return;} window.open('https://wa.me/'+p+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer'); };
   async function init(){
-    if(!client){msg('Supabase configuration is unavailable.',true);$('denied').hidden=false;return;}
-    const {data:{session},error}=await client.auth.getSession();
-    if(error){msg('Unable to verify your sign-in session. Please retry.',true);$('denied').hidden=false;return;}
-    if(!session){
+    // Fail closed before any asynchronous auth/config work. The [hidden] CSS
+    // rule in admin.html also prevents first-paint exposure if styles elsewhere
+    // happen to override the browser's default hidden behavior.
+    $('app').hidden=true;
+    $('denied').hidden=true;
+    $('signout').hidden=true;
+    if(!client){
+      msg('Supabase configuration is unavailable. Admin dashboard remains locked.',true);
+      $('denied').hidden=false;
+      return;
+    }
+
+    let session=null;
+    try {
+      const {data,error}=await client.auth.getSession();
+      if(error) throw error;
+      session=data?.session||null;
+      if(session){
+        // getUser() validates the access token with Supabase Auth; do not trust
+        // a stale local session object alone for an administrative page.
+        const {data:userData,error:userError}=await client.auth.getUser();
+        if(userError) throw userError;
+        if(!userData?.user?.id || userData.user.id!==session.user.id) session=null;
+        else session={...session,user:userData.user};
+      }
+    } catch(authError) {
+      console.warn('Admin session validation failed:',authError);
+      session=null;
+    }
+
+    if(!session?.user?.id){
       const next='/admin';
       window.location.replace('/signin.html?next='+encodeURIComponent(next));
       return;
     }
+
     $('admin-email').textContent=session.user.email||'Signed in';
-    const {data:admin,error:adminError}=await client.from('toursetu_admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+    const {data:admin,error:adminError}=await client.from('toursetu_admin_users')
+      .select('user_id').eq('user_id',session.user.id).maybeSingle();
     if(adminError||!admin){
-      window.location.replace('/signin.html?reason=admin-required');
+      window.location.replace('/signin.html?next='+encodeURIComponent('/admin')+'&reason=admin-required');
       return;
     }
-    $('app').hidden=false;$('signout').hidden=false;
+    $('app').hidden=false;
+    $('signout').hidden=false;
     await refresh();
   }
   async function refresh(){
