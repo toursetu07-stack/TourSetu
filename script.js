@@ -8769,8 +8769,8 @@ window.processSave = async function(packageId = '') {
         const agencyBasePrice = agencyBasePriceInput && agencyBasePriceInput.value !== ''
             ? Number(agencyBasePriceInput.value)
             : 0;
-        if (!Number.isFinite(agencyBasePrice) || agencyBasePrice <= 0) {
-            alert("Please enter a valid Agency package base price (₹).");
+        if (!Number.isFinite(agencyBasePrice) || agencyBasePrice < 0 || (!packageId && agencyBasePrice <= 0)) {
+            alert("Please enter a valid Agency package base price (₹) for new packages.");
             if (agencyBasePriceInput) agencyBasePriceInput.focus();
             if (saveBtn) {
                 saveBtn.disabled = false;
@@ -8892,7 +8892,7 @@ window.processSave = async function(packageId = '') {
 
             // CUSTOMER PICKUP DISTANCE PRICING
             pickup_km_rate: Number(pickupKmRate.toFixed(2)),
-            agency_base_price: Number(agencyBasePrice.toFixed(2))
+            agency_base_price: agencyBasePrice > 0 ? Number(agencyBasePrice.toFixed(2)) : null
         };
 
         let resultError = null;
