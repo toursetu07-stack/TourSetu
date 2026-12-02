@@ -5038,7 +5038,22 @@ window.showPackageDetails = function(pEncoded) {
     backBtn.addEventListener('click', function() {
         modal.style.display = 'none';
     });
-    actions.append(sendBtn, backBtn);
+    let checkoutBtn = null;
+    if (Number(p.agency_base_price) > 0) {
+        checkoutBtn = tourSetuCreateElement('button', 'PAY 15% TOURSETU TOKEN');
+        checkoutBtn.type = 'button';
+        tourSetuSetStyles(checkoutBtn, 'flex:2 1 240px;background:#164b3f;color:white;padding:15px;font-weight:800;cursor:pointer;border-radius:10px;border:none;font-size:14px;min-height:50px;');
+        checkoutBtn.addEventListener('click', function() {
+            const packageId = Number(p.id);
+            if (!Number.isSafeInteger(packageId) || packageId <= 0) {
+                alert('This package cannot be checked out yet. Please refresh and try again.');
+                return;
+            }
+            window.location.href = '/checkout?package=' + encodeURIComponent(String(packageId));
+        });
+    }
+    if (checkoutBtn) actions.append(sendBtn, checkoutBtn, backBtn);
+    else actions.append(sendBtn, backBtn);
     wrapper.appendChild(actions);
 
     body.replaceChildren(wrapper);
@@ -8564,6 +8579,17 @@ window.showPackageForm = function(pEncoded = null) {
             </div>
 
 
+            <!-- AGENCY PACKAGE VENDOR BASE PRICE FOR MANUAL UPI CHECKOUT -->
+            <div style="margin:0 0 20px;padding:15px;background:#f0f8f3;border:1px solid #c8e3d0;border-radius:10px;">
+                <label for="p-agency-base-price" style="font-size:11px;font-weight:bold;color:#245b42;display:block;margin-bottom:6px;">AGENCY PACKAGE BASE PRICE (₹)</label>
+                <input type="number" id="p-agency-base-price" min="1" step="0.01" inputmode="decimal"
+                    placeholder="Enter total vendor price, e.g. 25000"
+                    value="${isEdit ? (Number(pkg.agency_base_price) || '') : ''}"
+                    style="width:100%;max-width:360px;padding:11px;border:1px solid #b8d4c0;border-radius:7px;box-sizing:border-box;">
+                <div id="p-agency-token-preview" style="margin-top:9px;font-size:13px;color:#245b42;font-weight:700;">TourSetu token (15%): — · Customer total: —</div>
+                <small style="display:block;margin-top:5px;color:#64736e;font-size:11px;">The 15% TourSetu token is calculated and enforced by the database. Customer pays the remaining base price directly to your agency.</small>
+            </div>
+
             <!-- ITINERARY DETAILS -->
             <label style="
                 font-size:11px;
@@ -8655,6 +8681,23 @@ window.showPackageForm = function(pEncoded = null) {
         </div>
     `;
 
+    // Live pricing helper for Agency package creation and editing.
+    const agencyBasePriceInput = document.getElementById('p-agency-base-price');
+    const agencyTokenPreview = document.getElementById('p-agency-token-preview');
+    if (agencyBasePriceInput && agencyTokenPreview) {
+        const updateAgencyTokenPreview = () => {
+            const base = Number(agencyBasePriceInput.value);
+            const token = Number.isFinite(base) && base > 0 ? Math.round(base * 0.15 * 100) / 100 : 0;
+            const total = base > 0 ? base + token : 0;
+            const format = value => '₹' + Number(value).toLocaleString('en-IN', {maximumFractionDigits:2});
+            agencyTokenPreview.textContent = base > 0
+                ? 'TourSetu token (15%): ' + format(token) + ' · Customer total: ' + format(total)
+                : 'TourSetu token (15%): — · Customer total: —';
+        };
+        agencyBasePriceInput.addEventListener('input', updateAgencyTokenPreview);
+        updateAgencyTokenPreview();
+    }
+
     // Bind an external-JS change listener (CSP-safe) and populate immediately
     // after rendering. This runs for both Create and Edit modal openings.
     const pickupStateSelect = document.getElementById('p-state');
@@ -8715,6 +8758,20 @@ window.processSave = async function(packageId = '') {
         if (!Number.isInteger(tourDays) || tourDays < 1 || tourDays > 365) {
             alert("Please enter a valid Tour Duration between 1 and 365 days.");
             if (tourDaysInput) tourDaysInput.focus();
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerText = packageId ? 'SAVE CHANGES' : 'PUBLISH PACKAGE';
+            }
+            return;
+        }
+
+        const agencyBasePriceInput = document.getElementById('p-agency-base-price');
+        const agencyBasePrice = agencyBasePriceInput && agencyBasePriceInput.value !== ''
+            ? Number(agencyBasePriceInput.value)
+            : 0;
+        if (!Number.isFinite(agencyBasePrice) || agencyBasePrice <= 0) {
+            alert("Please enter a valid Agency package base price (₹).");
+            if (agencyBasePriceInput) agencyBasePriceInput.focus();
             if (saveBtn) {
                 saveBtn.disabled = false;
                 saveBtn.innerText = packageId ? 'SAVE CHANGES' : 'PUBLISH PACKAGE';
@@ -8834,7 +8891,8 @@ window.processSave = async function(packageId = '') {
             agency_id: user.id,
 
             // CUSTOMER PICKUP DISTANCE PRICING
-            pickup_km_rate: Number(pickupKmRate.toFixed(2))
+            pickup_km_rate: Number(pickupKmRate.toFixed(2)),
+            agency_base_price: Number(agencyBasePrice.toFixed(2))
         };
 
         let resultError = null;
