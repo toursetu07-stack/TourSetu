@@ -4201,8 +4201,13 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             paymentButton.style.cssText = 'width:100%;min-height:48px;margin-top:12px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;font-size:16px;cursor:pointer;';
             paymentButton.addEventListener('click', async () => {
                 paymentButton.disabled = true;
-                paymentButton.textContent = 'Opening secure checkout…';
-                await openPaymentCheckout();
+                paymentButton.textContent = 'Opening payment…';
+                try {
+                    await openPaymentCheckout();
+                } finally {
+                    paymentButton.disabled = false;
+                    paymentButton.textContent = 'Proceed to Payment';
+                }
             });
             panel.append(paymentStatus,paymentButton);
             await openPaymentCheckout();
