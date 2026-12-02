@@ -11,10 +11,18 @@
   async function init(){
     if(!client){msg('Supabase configuration is unavailable.',true);$('denied').hidden=false;return;}
     const {data:{session},error}=await client.auth.getSession();
-    if(error||!session){$('denied').hidden=false;$('admin-email').textContent='Not signed in';return;}
+    if(error){msg('Unable to verify your sign-in session. Please retry.',true);$('denied').hidden=false;return;}
+    if(!session){
+      const next='/admin';
+      window.location.replace('/signin.html?next='+encodeURIComponent(next));
+      return;
+    }
     $('admin-email').textContent=session.user.email||'Signed in';
     const {data:admin,error:adminError}=await client.from('toursetu_admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
-    if(adminError||!admin){$('denied').hidden=false;return;}
+    if(adminError||!admin){
+      window.location.replace('/signin.html?reason=admin-required');
+      return;
+    }
     $('app').hidden=false;$('signout').hidden=false;
     await refresh();
   }
