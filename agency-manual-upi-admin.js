@@ -1,0 +1,99 @@
+(() => {
+  const cfg = window.__TOURSETU_SUPABASE_CONFIG__ || {};
+  const client = window.supabase?.createClient?.(cfg.url, cfg.publishableKey);
+  const $ = (id) => document.getElementById(id);
+  let packages = [], bookings = [];
+  const money = (v) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const msg = (text, error=false) => { $('status').textContent=text; $('status').classList.toggle('error',error); };
+  const phoneForWa = (value) => { let p=String(value||'').replace(/\D/g,''); if(p.length===10)p='91'+p; return /^91[6-9]\d{9}$/.test(p)?p:''; };
+  const wa = (phone, text) => { const p=phoneForWa(phone); if(!p){msg('A valid WhatsApp phone number is unavailable for this contact.',true);return;} window.open('https://wa.me/'+p+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer'); };
+  async function init(){
+    if(!client){msg('Supabase configuration is unavailable.',true);$('denied').hidden=false;return;}
+    const {data:{session},error}=await client.auth.getSession();
+    if(error||!session){$('denied').hidden=false;$('admin-email').textContent='Not signed in';return;}
+    $('admin-email').textContent=session.user.email||'Signed in';
+    const {data:admin,error:adminError}=await client.from('toursetu_admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+    if(adminError||!admin){$('denied').hidden=false;return;}
+    $('app').hidden=false;$('signout').hidden=false;
+    await refresh();
+  }
+  async function refresh(){
+    msg('Refreshing…');
+    const [p,b]=await Promise.all([
+      client.from('packages').select('id,title,destination,agency_id,agency_base_price').order('created_at',{ascending:false}).limit(250),
+      client.from('agency_package_bookings').select('*').order('created_at',{ascending:false}).limit(500)
+    ]);
+    if(p.error){msg('Could not load packages: '+p.error.message,true);return;}
+    if(b.error){msg('Could not load bookings: '+b.error.message,true);return;}
+    packages=p.data||[];bookings=b.data||[];
+    $('kpi-total').textContent=bookings.length;
+    $('kpi-pending').textContent=bookings.filter(x=>x.payment_status==='pending_verification').length;
+    $('kpi-confirmed').textContent=bookings.filter(x=>x.payment_status==='confirmed').length;
+    $('kpi-token').textContent=money(bookings.filter(x=>x.payment_status==='confirmed').reduce((s,x)=>s+Number(x.platform_token_amount||0),0));
+    renderPackages();renderBookings();msg('Dashboard updated.');
+  }
+  function renderPackages(){
+    const q=$('package-search').value.trim().toLowerCase();
+    const rows=packages.filter(p=>(p.title||p.destination||'').toLowerCase().includes(q));
+    $('packages-body').replaceChildren();
+    if(!rows.length){$('packages-body').innerHTML='<tr><td colspan="6">No matching packages.</td></tr>';return;}
+    rows.forEach(p=>{
+      const tr=document.createElement('tr');
+      const base=Number(p.agency_base_price||0),token=base*.15;
+      tr.innerHTML='<td><strong>'+esc(p.title||p.destination||'Package #'+p.id)+'</strong><br><small>#'+p.id+'</small></td><td><small>'+esc(p.agency_id)+'</small></td><td><input aria-label="Vendor base price" type="number" min="1" step="0.01" value="'+(base||'')+'" data-price-id="'+p.id+'"></td><td>'+money(token)+'</td><td>'+money(base+token)+'</td><td><button class="secondary" data-save-price="'+p.id+'">Save price</button></td>';
+      $('packages-body').append(tr);
+    });
+  }
+  function renderBookings(){
+    const status=$('status-filter').value,q=$('booking-search').value.trim().toLowerCase();
+    const rows=bookings.filter(b=>(!status||b.payment_status===status)&&[b.customer_name,b.customer_phone,b.utr_number,b.package_title].some(v=>String(v||'').toLowerCase().includes(q)));
+    $('bookings-body').replaceChildren();
+    if(!rows.length){$('bookings-body').innerHTML='<tr><td colspan="6">No matching bookings.</td></tr>';return;}
+    rows.forEach(b=>{
+      const tr=document.createElement('tr');
+      const badge='<span class="badge '+esc(b.payment_status)+'">'+esc(b.payment_status.replaceAll('_',' '))+'</span>';
+      const actions=b.payment_status==='pending_verification'
+        ? '<button class="primary" data-verify="confirmed" data-id="'+b.id+'">Confirm</button><button class="danger" data-verify="rejected" data-id="'+b.id+'">Reject</button>'
+        : b.payment_status==='confirmed'
+          ? '<button class="secondary" data-wa-customer="'+b.id+'">WhatsApp customer</button><button class="secondary" data-wa-vendor="'+b.id+'">WhatsApp vendor</button>'
+          : '—';
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small></td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(b.platform_token_amount)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      $('bookings-body').append(tr);
+    });
+  }
+  document.addEventListener('click',async e=>{
+    const save=e.target.closest('[data-save-price]');
+    if(save){
+      const id=Number(save.dataset.savePrice),input=document.querySelector('[data-price-id="'+id+'"]'),price=Number(input?.value);
+      if(!Number.isFinite(price)||price<=0){msg('Enter a valid vendor base price.',true);return;}
+      save.disabled=true;
+      const {error}=await client.from('packages').update({agency_base_price:price}).eq('id',id);
+      save.disabled=false;if(error){msg('Price save failed: '+error.message,true);return;}
+      msg('Vendor base price saved. Token and total are recalculated on checkout.');await refresh();return;
+    }
+    const verify=e.target.closest('[data-verify]');
+    if(verify){
+      const b=bookings.find(x=>x.id===verify.dataset.id);if(!b)return;
+      if(!window.confirm('Mark UTR '+b.utr_number+' as '+verify.dataset.verify+'?'))return;
+      verify.disabled=true;
+      const {error}=await client.from('agency_package_bookings').update({payment_status:verify.dataset.verify,verification_note:verify.dataset.verify==='rejected'?'UTR rejected by admin':null}).eq('id',b.id).eq('payment_status','pending_verification');
+      if(error){msg('Verification failed: '+error.message,true);verify.disabled=false;return;}
+      msg('UTR decision saved and audit logged by the database.');await refresh();return;
+    }
+    const customer=e.target.closest('[data-wa-customer]');const vendor=e.target.closest('[data-wa-vendor]');
+    if(customer||vendor){
+      const b=bookings.find(x=>x.id===(customer||vendor).dataset.waCustomer||(x.id===(vendor||{}).dataset.waVendor));if(!b)return;
+      const text=customer
+        ? 'Hello '+b.customer_name+', your TourSetu booking for '+b.package_title+' is confirmed. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. TourSetu token received: '+money(b.platform_token_amount)+'. Vendor balance to pay directly: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.'
+        : 'Hello, a TourSetu customer booking is confirmed for your package '+b.package_title+'. Customer: '+b.customer_name+'. Phone: '+b.customer_phone+'. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. Vendor base amount payable directly to you: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.';
+      wa(customer?b.customer_phone:b.vendor_phone_snapshot,text);
+    }
+  });
+  $('refresh').addEventListener('click',refresh);
+  $('package-search').addEventListener('input',renderPackages);
+  $('status-filter').addEventListener('change',renderBookings);
+  $('booking-search').addEventListener('input',renderBookings);
+  $('signout').addEventListener('click',async()=>{await client.auth.signOut();location.href='/signin.html';});
+  init().catch(e=>{console.error(e);msg(e.message||'Unable to initialize admin dashboard.',true);});
+})();
