@@ -61,9 +61,10 @@ serve(async (req) => {
     // New UTR submissions are written to this server-validated ledger by RPC.
     if (table === "agency_package_bookings" && type === "INSERT") {
       const bookingId = record.legacy_booking_id ?? record.id;
-      const total = Number(record.customer_total_amount ?? 0);
+      const isLegacyBookingSplit = record.package_total_amount !== null && record.package_total_amount !== undefined;
+      const total = Number(record.package_total_amount ?? record.customer_total_amount ?? 0);
       const token = Number(record.platform_token_amount ?? (Number(record.vendor_base_price ?? total) * 0.15));
-      const vendor = Number(record.vendor_base_price ?? (total - token));
+      const vendor = Number(record.vendor_balance_amount ?? record.vendor_base_price ?? (total - token));
       const details = {
         "Activity": "12-digit UTR submitted — pending verification",
         "Booking ID": bookingId,
@@ -71,10 +72,12 @@ serve(async (req) => {
         "Customer Name": record.customer_name,
         "Customer Phone": record.customer_phone,
         "Travel Date": record.travel_date,
-        "Total Price": money(total),
-        "15% Token Amount": money(token),
-        "Vendor Balance (stored package base)": money(vendor),
-        "Split note": "The existing manual-UPI ledger adds a 15% token to the vendor base price; this is not a 15/85 split of the displayed customer total.",
+        "Total Package Amount": money(total),
+        "15% Platform Token Due Now": money(token),
+        [isLegacyBookingSplit ? "85% Vendor Balance Payable Later" : "Vendor Base Amount"]: money(vendor),
+        "Split note": isLegacyBookingSplit
+          ? "The saved approved booking total is split into 15% platform token and 85% vendor balance."
+          : "Direct package checkout retains the existing vendor-base-plus-token pricing model.",
         "Submitted 12-digit UTR": record.utr_number,
         "Payment Status": record.payment_status,
         "Admin Dashboard": ADMIN_URL,
