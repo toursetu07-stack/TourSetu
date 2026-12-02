@@ -47,7 +47,7 @@
     if(!legacyBookingId){
       $('package-info').innerHTML='<h2></h2><p class="hint"></p>';$('package-info').querySelector('h2').textContent=pkg.title||pkg.destination||'Agency package';$('package-info').querySelector('p').textContent=pkg.description||'Agency tour package';
     }
-    $('base-price').textContent=money(base);$('token-price').textContent=money(token);$('total-price').textContent=money(base+token);
+    $('base-price').textContent=money(vendorBalance);$('token-price').textContent=money(token);$('total-price').textContent=money(customerTotal);$('base-price-label').textContent=legacyBookingId?'85% Vendor Balance (pay later)':'Vendor base price';$('total-price-label').textContent=legacyBookingId?'Total package amount':'Customer total';
     $('upi-id').textContent=upi.upiId||'UPI ID not configured';
     $('upi-qr').src=upi.qrPath||'/upi-qr.png';$('upi-qr').addEventListener('error',()=>{$('upi-qr').hidden=true;});
     if(!upi.upiId){
