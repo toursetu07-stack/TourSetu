@@ -3840,7 +3840,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
     if (authError || !user) { alert('Please sign in again before continuing.'); return; }
 
     const { data: booking, error: bookingError } = await client.from('bookings')
-        .select('id,customer_id,status,total_price,package_title,travel_date')
+        .select('id,customer_id,status,total_price,package_title,travel_date,package_id,agency_id')
         .eq('id', String(bookingId)).eq('customer_id', user.id).single();
     if (bookingError || !booking) { alert('Booking could not be verified. Please refresh and try again.'); return; }
     if (!['approved','confirmed'].includes(String(booking.status || '').toLowerCase())) {
@@ -3976,6 +3976,27 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             // setup is temporarily unavailable, the customer gets an explicit Pay Now retry button
             // without re-uploading Aadhaar or submitting the manifest a second time.
             const openPaymentCheckout = async () => {
+                // New manual-UPI checkout is used only for an already-approved Agency
+                // package whose vendor base price is configured. It reuses this booking
+                // and its saved manifest instead of creating a second package booking.
+                try {
+                    if (/^\d+$/.test(String(booking.package_id || ''))) {
+                        const { data: packageInfo } = await client.from('packages')
+                            .select('id,agency_id,agency_base_price')
+                            .eq('id', Number(booking.package_id)).maybeSingle();
+                        if (packageInfo &&
+                            String(packageInfo.agency_id) === String(booking.agency_id) &&
+                            Number(packageInfo.agency_base_price) > 0) {
+                            window.location.assign('/checkout?booking=' + encodeURIComponent(String(booking.id)));
+                            return;
+                        }
+                    }
+                } catch (manualCheckoutError) {
+                    console.warn('Manual UPI checkout eligibility check failed; retaining legacy gateway flow:', manualCheckoutError);
+                }
+
+                // Backward compatibility: packages without an explicitly configured
+                // agency_base_price continue using the existing Razorpay integration.
                 let gatewayResult;
                 try {
                     gatewayResult = await client.functions.invoke('create-razorpay-order',{body:{bookingId:String(booking.id)}});
@@ -4008,7 +4029,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     modal: {ondismiss:()=>window.renderCustomerRequests()}
                 });
                 checkout.open();
-            };
+            };;
             form.hidden = true;
             intro.textContent = 'Passenger Manifest saved securely. Continue to payment below.';
             const paymentStatus = document.createElement('p');
