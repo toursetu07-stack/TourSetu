@@ -3,7 +3,7 @@
   const client=window.supabase?.createClient?.(cfg.url,cfg.publishableKey),$=id=>document.getElementById(id);
   const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
   const status=(text,error=false)=>{$('checkout-status').textContent=text;$('checkout-status').classList.toggle('error',error);};
-  let pkg=null,legacyBookingId=null,token=0;
+  let pkg=null,legacyBookingId=null,bookingAgencyId=null,token=0;
   async function init(){
     if(!client){status('Supabase configuration unavailable.',true);return;}
     const {data:{session}}=await client.auth.getSession();
