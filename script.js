@@ -4119,7 +4119,13 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     const utr=utrInput.value.trim();
                     if(!/^\d{12}$/.test(utr)){status.textContent='UTR must contain exactly 12 digits.';return;}
                     submitUtr.disabled=true;submitUtr.textContent='Submitting…';
-                    const result=await client.rpc('submit_agency_booking_utr',{p_booking_id:Number(booking.id),p_utr_number:utr});
+                    let result;
+                    try {
+                        result=await client.rpc('submit_agency_booking_utr',{p_booking_id:Number(booking.id),p_utr_number:utr});
+                    } catch (submitError) {
+                        status.textContent=submitError?.message||'Network error while submitting UTR. Please retry.';
+                        submitUtr.disabled=false;submitUtr.textContent='Submit 12-digit UTR';return;
+                    }
                     if(result.error){status.textContent=result.error.message||'Unable to submit UTR. Please retry.';submitUtr.disabled=false;submitUtr.textContent='Submit 12-digit UTR';return;}
                     status.textContent='UTR submitted successfully. Booking '+booking.id+' is pending admin verification.';
                     utrInput.disabled=true;submitUtr.disabled=true;submitUtr.textContent='UTR submitted';
