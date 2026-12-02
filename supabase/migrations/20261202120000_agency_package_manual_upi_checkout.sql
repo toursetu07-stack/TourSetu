@@ -185,12 +185,12 @@ returns uuid
 language sql
 security invoker
 set search_path = ''
-as $
+as $$
   select private.submit_agency_package_utr_internal(
     p_package_id, p_customer_name, p_customer_phone,
     p_travel_date, p_guest_count, p_utr_number
   );
-$;
+$$;
 
 revoke all on function public.submit_agency_package_utr(bigint,text,text,date,integer,text)
   from public, anon;
