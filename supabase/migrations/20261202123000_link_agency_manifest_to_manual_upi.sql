@@ -177,6 +177,10 @@ comment on column public.agency_package_bookings.legacy_booking_id is
  then
     raise exception 'Saved manifest must contain a valid 10-digit Indian WhatsApp number';
   end if;
+  if v_manifest.total_passengers not between 1 and 50 then
+    raise exception 'Passenger manifest must contain between 1 and 50 guests for this checkout';
+  end if;
+
   v_token := round(v_package.agency_base_price * 0.15, 2);
 
   select apb.id into v_existing
