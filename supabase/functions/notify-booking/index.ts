@@ -102,6 +102,24 @@ serve(async (req) => {
         const manifests = await manifestResponse.json().catch(() => []);
         if (manifestResponse.ok && manifests?.[0]?.leader_traveler_name) customerName = manifests[0].leader_traveler_name;
       }
+      // At initial booking INSERT the passenger manifest may not exist yet.
+      // Resolve the display name from Auth metadata before falling back to email.
+      if ((!customerName || customerName === record.customer_email || customerName === "Customer") &&
+          supabaseUrl && serviceRoleKey && record.customer_id) {
+        try {
+          const authResponse = await fetch(
+            (supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl) + `/auth/v1/admin/users/${encodeURIComponent(record.customer_id)}`,
+            { headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` } },
+          );
+          const authPayload = await authResponse.json().catch(() => ({}));
+          const authUser = authPayload?.user || authPayload;
+          const metadata = authUser?.user_metadata || {};
+          customerName = metadata.full_name || metadata.name || metadata.display_name ||
+            metadata.given_name || customerName;
+        } catch (nameError) {
+          console.warn("Could not resolve customer display name for booking email", nameError);
+        }
+      }
       const total = Number(record.total_price ?? record.total_amount ?? 0);
       const token = Number(record.platform_commission_amount ?? (total * 0.15));
       const vendor = Number(record.agency_payout_amount ?? (total * 0.85));
