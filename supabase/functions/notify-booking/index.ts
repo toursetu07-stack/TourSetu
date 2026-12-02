@@ -108,7 +108,7 @@ serve(async (req) => {
           supabaseUrl && serviceRoleKey && record.customer_id) {
         try {
           const authResponse = await fetch(
-            `${supabaseUrl.replace(/\\/$/, "")}/auth/v1/admin/users/${encodeURIComponent(record.customer_id)}`,
+            (supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl) + `/auth/v1/admin/users/${encodeURIComponent(record.customer_id)}`,
             { headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` } },
           );
           const authPayload = await authResponse.json().catch(() => ({}));
