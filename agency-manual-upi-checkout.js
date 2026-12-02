@@ -8,7 +8,7 @@
     if(!client){status('Supabase configuration unavailable.',true);return;}
     const {data:{session}}=await client.auth.getSession();
     if(!session){status('Please sign in before checkout.');const a=document.createElement('a');a.href='/signin.html?next='+encodeURIComponent(location.pathname+location.search);a.textContent='Sign in to continue';$('checkout-status').append(' ',a);$('checkout-form').hidden=true;return;}
-    const params=new URLSearchParams(location.search),bookingParam=params.get('booking');let packageParam=params.get('package'),bookingAgencyId=null;
+    const params=new URLSearchParams(location.search),bookingParam=params.get('booking');let packageParam=params.get('package');
     if(bookingParam){
       if(!/^\d+$/.test(bookingParam)){status('A valid existing booking ID is required.',true);return;}
       legacyBookingId=Number(bookingParam);
