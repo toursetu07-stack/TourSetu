@@ -4049,15 +4049,109 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             // Keep the saved manifest and expose a retry action if the payment destination
             // or existing gateway is temporarily unavailable.
             // without re-uploading Aadhaar or submitting the manifest a second time.
+            const openManualUpiModal = () => {
+                const totalAmount = Number(booking.total_price);
+                if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+                    throw new Error('This approved booking does not have a valid package total. Please contact TourSetu support.');
+                }
+                const tokenAmount = Math.round(totalAmount * 0.15 * 100) / 100;
+                const vendorBalance = Math.round(totalAmount * 0.85 * 100) / 100;
+                const upiId = 'manish66884@okicici';
+                const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(value);
+                const overlay = document.createElement('div');
+                overlay.id = 'customer-manual-upi-modal';
+                overlay.setAttribute('role','presentation');
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:100002;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;';
+                const dialog = document.createElement('section');
+                dialog.setAttribute('role','dialog');
+                dialog.setAttribute('aria-modal','true');
+                dialog.setAttribute('aria-labelledby','customer-manual-upi-title');
+                dialog.style.cssText = 'width:min(620px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.3);';
+                const header = document.createElement('div');
+                header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;';
+                const heading = document.createElement('h2');
+                heading.id = 'customer-manual-upi-title';
+                heading.textContent = 'Manual UPI Payment';
+                heading.style.cssText = 'margin:0;color:#123c35;font-size:22px;';
+                const close = document.createElement('button');
+                close.type = 'button'; close.textContent = '✕'; close.setAttribute('aria-label','Close payment window');
+                close.style.cssText = 'border:0;background:#f1f5f9;border-radius:9px;padding:9px 12px;cursor:pointer;font-size:18px;';
+                close.addEventListener('click',()=>overlay.remove());
+                header.append(heading,close);
+                const introText = document.createElement('p');
+                introText.textContent = 'Pay the 15% TourSetu platform token now. The remaining 85% vendor balance is payable later directly to your agency.';
+                introText.style.cssText = 'color:#475569;line-height:1.5;margin:10px 0 16px;';
+                const summary = document.createElement('div');
+                summary.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;';
+                const amountCard = (label,value,emphasis=false) => {
+                    const card=document.createElement('div');
+                    card.style.cssText='padding:13px;border-radius:10px;background:'+(emphasis?'#ecfdf5':'#f1f5f9')+';display:flex;flex-direction:column;gap:5px;';
+                    const caption=document.createElement('span');caption.textContent=label;caption.style.cssText='font-size:12px;color:#475569;';
+                    const amount=document.createElement('strong');amount.textContent=money(value);amount.style.cssText='font-size:18px;color:'+(emphasis?'#047857':'#0f172a')+';';
+                    card.append(caption,amount);return card;
+                };
+                summary.append(
+                    amountCard('Total package amount',totalAmount),
+                    amountCard('15% Platform Token — due now',tokenAmount,true),
+                    amountCard('85% Vendor Balance — payable later',vendorBalance)
+                );
+                const qrArea=document.createElement('div');
+                qrArea.style.cssText='display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;';
+                const qr=document.createElement('img');qr.src='/upi-qr.png';qr.alt='Scannable TourSetu UPI QR code';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
+                const payDetails=document.createElement('div');payDetails.style.cssText='display:flex;flex-direction:column;gap:9px;flex:1;min-width:180px;';
+                const upiLabel=document.createElement('span');upiLabel.textContent='UPI ID';upiLabel.style.cssText='font-size:12px;color:#64748b;';
+                const upiValue=document.createElement('strong');upiValue.textContent=upiId;upiValue.style.cssText='font-size:17px;color:#123c35;overflow-wrap:anywhere;';
+                const copy=document.createElement('button');copy.type='button';copy.textContent='Copy UPI ID';copy.style.cssText='padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#123c35;font-weight:700;cursor:pointer;align-self:flex-start;';
+                copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(upiId);copy.textContent='Copied';}catch{copy.textContent='Copy unavailable';}});
+                const upiParams=new URLSearchParams({pa:upiId,pn:'TourSetu',am:tokenAmount.toFixed(2),cu:'INR',tn:'TourSetu booking '+booking.id});
+                const upiPay=document.createElement('a');upiPay.href='upi://pay?'+upiParams.toString();upiPay.textContent='Open UPI App';upiPay.style.cssText='display:inline-block;padding:10px 14px;background:#0f766e;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;align-self:flex-start;';
+                payDetails.append(upiLabel,upiValue,copy,upiPay);qrArea.append(qr,payDetails);
+                const utrForm=document.createElement('form');
+                utrForm.style.cssText='display:grid;gap:10px;';
+                const utrLabel=document.createElement('label');utrLabel.textContent='12-digit UTR / UPI transaction reference *';utrLabel.style.cssText='font-weight:700;color:#334155;font-size:13px;';
+                const utrInput=document.createElement('input');utrInput.type='text';utrInput.inputMode='numeric';utrInput.autocomplete='off';utrInput.maxLength=12;utrInput.minLength=12;utrInput.pattern='[0-9]{12}';utrInput.required=true;utrInput.placeholder='Enter exactly 12 digits';utrInput.style.cssText='width:100%;box-sizing:border-box;min-height:48px;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px;';
+                utrLabel.appendChild(utrInput);
+                const submitUtr=document.createElement('button');submitUtr.type='submit';submitUtr.textContent='Submit 12-digit UTR';submitUtr.style.cssText='min-height:48px;border:0;border-radius:9px;background:#16a34a;color:#fff;font-weight:800;font-size:15px;cursor:pointer;';
+                const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:0;color:#334155;font-size:13px;line-height:1.5;';
+                utrForm.append(utrLabel,submitUtr,status);
+                utrForm.addEventListener('submit',async event=>{
+                    event.preventDefault();
+                    const utr=utrInput.value.trim();
+                    if(!/^\d{12}$/.test(utr)){status.textContent='UTR must contain exactly 12 digits.';return;}
+                    submitUtr.disabled=true;submitUtr.textContent='Submitting…';
+                    const result=await client.rpc('submit_agency_booking_utr',{p_booking_id:Number(booking.id),p_utr_number:utr});
+                    if(result.error){status.textContent=result.error.message||'Unable to submit UTR. Please retry.';submitUtr.disabled=false;submitUtr.textContent='Submit 12-digit UTR';return;}
+                    status.textContent='UTR submitted successfully. Booking '+booking.id+' is pending admin verification.';
+                    utrInput.disabled=true;submitUtr.disabled=true;submitUtr.textContent='UTR submitted';
+                    const phoneDigits=mobile.replace(/\D/g,'');
+                    const customerPhone=phoneDigits.length===12&&phoneDigits.startsWith('91')?phoneDigits.slice(2):phoneDigits.slice(-10);
+                    const message=[
+                        'TourSetu booking / UTR submitted',
+                        'Booking ID: '+booking.id,
+                        'Package: '+(booking.package_title||'Agency package'),
+                        'Customer: '+leaderName,
+                        'Phone: '+customerPhone,
+                        '15% Platform Token: '+money(tokenAmount),
+                        '12-digit UTR: '+utr
+                    ].join('\n');
+                    const whatsapp=document.createElement('a');
+                    whatsapp.href='https://wa.me/919286166994?text='+encodeURIComponent(message);
+                    whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';
+                    whatsapp.textContent='Notify Admin on WhatsApp';
+                    whatsapp.style.cssText='display:block;text-align:center;padding:13px;margin-top:10px;background:#128c7e;color:#fff;border-radius:9px;text-decoration:none;font-weight:800;';
+                    utrForm.appendChild(whatsapp);
+                });
+                dialog.append(header,introText,summary,qrArea,utrForm);
+                overlay.appendChild(dialog);
+                overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
+                document.body.appendChild(overlay);
+                utrInput.focus();
+            };
             const openPaymentCheckout = async () => {
-                // New manual-UPI checkout is used only for an already-approved Agency
-                // package whose vendor base price is configured. It reuses this booking
-                // and its saved manifest instead of creating a second package booking.
-                // Every approved Agency booking uses the manual UPI flow. Its saved
-                // booking total is the authoritative package amount; do not gate this
-                // path on packages.agency_base_price (which is optional and may be unset).
+                // All approved Customer Agency bookings use the manual UPI modal.
+                // The booking's saved total is split into 15% token and 85% vendor balance.
                 if (/^\d+$/.test(String(booking.package_id || '')) && booking.agency_id) {
-                    window.location.assign('/agency-package-checkout.html?booking=' + encodeURIComponent(String(booking.id)));
+                    openManualUpiModal();
                     return;
                 }
 
@@ -4103,7 +4197,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             paymentStatus.style.cssText = 'color:#b45309;font-size:14px;line-height:1.5;';
             const paymentButton = document.createElement('button');
             paymentButton.type = 'button';
-            paymentButton.textContent = 'Pay Now';
+            paymentButton.textContent = 'Proceed to Payment';
             paymentButton.style.cssText = 'width:100%;min-height:48px;margin-top:12px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;font-size:16px;cursor:pointer;';
             paymentButton.addEventListener('click', async () => {
                 paymentButton.disabled = true;
