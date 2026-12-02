@@ -2,7 +2,7 @@
   const cfg = window.__TOURSETU_SUPABASE_CONFIG__ || {};
   const client = window.supabase?.createClient?.(cfg.url, cfg.publishableKey);
   const $ = (id) => document.getElementById(id);
-  let packages = [], bookings = [];
+  let packages = [], bookings = [], legacyBookings = [];
   const money = (v) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const msg = (text, error=false) => { $('status').textContent=text; $('status').classList.toggle('error',error); };
@@ -58,18 +58,20 @@
   }
   async function refresh(){
     msg('Refreshing…');
-    const [p,b]=await Promise.all([
+    const [p,b,legacy]=await Promise.all([
       client.from('packages').select('id,title,destination,agency_id,agency_base_price').order('created_at',{ascending:false}).limit(250),
-      client.from('agency_package_bookings').select('*').order('created_at',{ascending:false}).limit(500)
+      client.from('agency_package_bookings').select('*').order('created_at',{ascending:false}).limit(500),
+      client.from('bookings').select('id,package_id,package_title,created_at,customer_email,customer_phone,customer_address,travel_date,selected_vehicles,total_price,status,agency_id,agency_contact').order('created_at',{ascending:false}).limit(1000)
     ]);
     if(p.error){msg('Could not load packages: '+p.error.message,true);return;}
-    if(b.error){msg('Could not load bookings: '+b.error.message,true);return;}
-    packages=p.data||[];bookings=b.data||[];
+    if(b.error){msg('Could not load UTR bookings: '+b.error.message,true);return;}
+    if(legacy.error){msg('Could not load platform bookings: '+legacy.error.message,true);return;}
+    packages=p.data||[];bookings=b.data||[];legacyBookings=legacy.data||[];
     $('kpi-total').textContent=bookings.length;
     $('kpi-pending').textContent=bookings.filter(x=>x.payment_status==='pending_verification').length;
     $('kpi-confirmed').textContent=bookings.filter(x=>x.payment_status==='confirmed').length;
     $('kpi-token').textContent=money(bookings.filter(x=>x.payment_status==='confirmed').reduce((s,x)=>s+Number(x.platform_token_amount||0),0));
-    renderPackages();renderBookings();msg('Dashboard updated.');
+    renderPackages();renderBookings();renderLegacyBookings();msg('Dashboard updated.');
   }
   function renderPackages(){
     const q=$('package-search').value.trim().toLowerCase();
@@ -81,6 +83,28 @@
       const base=Number(p.agency_base_price||0),token=base*.15;
       tr.innerHTML='<td><strong>'+esc(p.title||p.destination||'Package #'+p.id)+'</strong><br><small>#'+p.id+'</small></td><td><small>'+esc(p.agency_id)+'</small></td><td><input aria-label="Vendor base price" type="number" min="1" step="0.01" value="'+(base||'')+'" data-price-id="'+p.id+'"></td><td>'+money(token)+'</td><td>'+money(base+token)+'</td><td><button class="secondary" data-save-price="'+p.id+'">Save price</button></td>';
       $('packages-body').append(tr);
+    });
+  }
+  function renderLegacyBookings(){
+    const q=$('legacy-booking-search').value.trim().toLowerCase();
+    const rows=legacyBookings.filter(b=>[b.id,b.package_id,b.package_title,b.customer_email,b.customer_phone,b.customer_address,b.status,b.agency_id,b.agency_contact].some(v=>String(v??'').toLowerCase().includes(q)));
+    const body=$('legacy-bookings-body');body.replaceChildren();
+    if(!rows.length){body.innerHTML='<tr><td colspan="8">No matching platform bookings.</td></tr>';return;}
+    const value=(v)=>v===null||v===undefined||v===''?'—':String(v);
+    const cell=(label,v)=>'<div class="booking-detail"><strong>'+esc(label)+'</strong><span>'+esc(value(v))+'</span></div>';
+    rows.forEach(b=>{
+      const linked=bookings.find(x=>Number(x.legacy_booking_id)===Number(b.id));
+      const total=Number(b.total_price||0);
+      const token=total*.15,vendor=total*.85;
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td><strong>#'+esc(b.id)+'</strong><br>'+esc(b.package_title)+'<br><small>Package ID: '+esc(b.package_id)+'</small></td><td>'+esc(b.customer_email)+'<br>'+esc(b.customer_phone)+'</td><td>'+esc(b.travel_date)+'</td><td>'+esc(b.selected_vehicles)+'</td><td><strong>'+money(total)+'</strong><br><small>15% token: '+money(token)+'<br>85% vendor: '+money(vendor)+'</small></td><td>'+esc(b.status)+'</td><td>'+esc(b.created_at?new Date(b.created_at).toLocaleString('en-IN'):'—')+'</td><td><details><summary>View all fields</summary><div class="booking-details-grid">'+
+        cell('Booking ID',b.id)+cell('Package ID',b.package_id)+cell('Package title',b.package_title)+cell('Created at',b.created_at)+
+        cell('Customer email',b.customer_email)+cell('Customer phone',b.customer_phone)+cell('Customer address',b.customer_address)+cell('Travel date',b.travel_date)+
+        cell('Selected vehicles',b.selected_vehicles)+cell('Total price',money(total))+cell('15% token portion',money(token))+cell('85% vendor portion',money(vendor))+
+        cell('Status',b.status)+cell('Agency ID',b.agency_id)+cell('Agency contact',b.agency_contact)+
+        cell('UTR / payment reference',linked?.utr_number)+cell('Linked UTR verification status',linked?.payment_status)+
+        '</div></details></td>';
+      body.append(tr);
     });
   }
   function renderBookings(){
@@ -132,6 +156,7 @@
   $('package-search').addEventListener('input',renderPackages);
   $('status-filter').addEventListener('change',renderBookings);
   $('booking-search').addEventListener('input',renderBookings);
+  $('legacy-booking-search').addEventListener('input',renderLegacyBookings);
   $('signout').addEventListener('click',async()=>{await client.auth.signOut();location.href='/signin.html';});
   init().catch(e=>{console.error(e);msg(e.message||'Unable to initialize admin dashboard.',true);});
 })();
