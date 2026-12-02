@@ -60,18 +60,39 @@
   function pkgAgencyMismatch(data){
     return !data.agency_id || String(data.agency_id)!==String(bookingAgencyId);
   }
+  function showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr){
+    const message=[
+      'TourSetu booking / UTR submitted',
+      'Booking ID: '+bookingId,
+      'Package: '+(pkg?.title||pkg?.destination||'Agency package'),
+      'Customer: '+customerName,
+      'Phone: '+customerPhone,
+      '15% Token Amount: '+money(token),
+      '12-digit UTR: '+utr
+    ].join('\n');
+    const link=document.createElement('a');
+    link.className='whatsapp-notify full';
+    link.href='https://wa.me/919286166994?text='+encodeURIComponent(message);
+    link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent='Notify Admin on WhatsApp';
+    link.setAttribute('aria-label','Notify TourSetu admin on WhatsApp with booking and UTR details');
+    $('checkout-form').append(link);
+  }
   async function submit(e){
     e.preventDefault();if(!pkg)return;
     const utr=$('utr').value.trim();
     if(!/^\d{12}$/.test(utr)){status('UTR must contain exactly 12 digits.',true);return;}
     const button=$('checkout-form').querySelector('button[type=submit]');button.disabled=true;button.textContent='Submitting…';
+    const customerName=$('customer-name').value.trim(),customerPhone=$('customer-phone').value.trim();
     const result=legacyBookingId
       ? await client.rpc('submit_agency_booking_utr',{p_booking_id:legacyBookingId,p_utr_number:utr})
-      : await client.rpc('submit_agency_package_utr',{p_package_id:pkg.id,p_customer_name:$('customer-name').value.trim(),p_customer_phone:$('customer-phone').value.trim(),p_travel_date:$('travel-date').value,p_guest_count:Number($('guest-count').value),p_utr_number:utr});
+      : await client.rpc('submit_agency_package_utr',{p_package_id:pkg.id,p_customer_name:customerName,p_customer_phone:customerPhone,p_travel_date:$('travel-date').value,p_guest_count:Number($('guest-count').value),p_utr_number:utr});
     button.disabled=false;button.textContent='Submit UTR for verification';
     if(result.error){status(result.error.message||'Unable to submit UTR.',true);return;}
-    status('UTR submitted successfully. Existing booking '+(legacyBookingId?'#'+legacyBookingId+' ':'')+'is pending manual verification. Reference: '+result.data);
+    const bookingId=legacyBookingId||result.data;
+    status('UTR submitted successfully. Booking '+bookingId+' is pending manual verification. Use the WhatsApp button below to notify the admin.');
     button.disabled=true;$('utr').disabled=true;
+    showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr);
   }
   init().catch(e=>{console.error(e);status(e.message||'Checkout could not load.',true);});
 })();
