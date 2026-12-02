@@ -4053,24 +4053,15 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                 // New manual-UPI checkout is used only for an already-approved Agency
                 // package whose vendor base price is configured. It reuses this booking
                 // and its saved manifest instead of creating a second package booking.
-                try {
-                    if (/^\d+$/.test(String(booking.package_id || ''))) {
-                        const { data: packageInfo } = await client.from('packages')
-                            .select('id,agency_id,agency_base_price')
-                            .eq('id', Number(booking.package_id)).maybeSingle();
-                        if (packageInfo &&
-                            String(packageInfo.agency_id) === String(booking.agency_id) &&
-                            Number(packageInfo.agency_base_price) > 0) {
-                            window.location.assign('/checkout?booking=' + encodeURIComponent(String(booking.id)));
-                            return;
-                        }
-                    }
-                } catch (manualCheckoutError) {
-                    console.warn('Manual UPI checkout eligibility check failed; retaining legacy gateway flow:', manualCheckoutError);
+                // Every approved Agency booking uses the manual UPI flow. Its saved
+                // booking total is the authoritative package amount; do not gate this
+                // path on packages.agency_base_price (which is optional and may be unset).
+                if (/^\d+$/.test(String(booking.package_id || '')) && booking.agency_id) {
+                    window.location.assign('/agency-package-checkout.html?booking=' + encodeURIComponent(String(booking.id)));
+                    return;
                 }
 
-                // Backward compatibility: packages without an explicitly configured
-                // agency_base_price continue using the existing Razorpay integration.
+                // Non-Agency legacy payment flows retain their existing Razorpay path.
                 let gatewayResult;
                 try {
                     gatewayResult = await client.functions.invoke('create-razorpay-order',{body:{bookingId:String(booking.id)}});
