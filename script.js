@@ -3972,8 +3972,8 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                 }
                 throw new Error('Manifest could not be saved. Please retry; no payment was started.');
             }
-            // Keep the manifest confirmation visible until checkout can be opened. If gateway
-            // setup is temporarily unavailable, the customer gets an explicit Pay Now retry button
+            // Keep the saved manifest and expose a retry action if the payment destination
+            // or existing gateway is temporarily unavailable.
             // without re-uploading Aadhaar or submitting the manifest a second time.
             const openPaymentCheckout = async () => {
                 // New manual-UPI checkout is used only for an already-approved Agency
@@ -4029,7 +4029,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     modal: {ondismiss:()=>window.renderCustomerRequests()}
                 });
                 checkout.open();
-            };;
+            };
             form.hidden = true;
             intro.textContent = 'Passenger Manifest saved securely. Continue to payment below.';
             const paymentStatus = document.createElement('p');
