@@ -10,6 +10,12 @@ alter table public.packages
 comment on column public.packages.agency_base_price is
   'Agency tour-package vendor base price (INR) used only by the manual-UPI package checkout flow.';
 
+-- packages uses column-level grants in production; explicitly expose only this
+-- new price column to the same roles already allowed to read/create packages.
+grant select (agency_base_price) on public.packages to anon, authenticated;
+grant insert (agency_base_price) on public.packages to authenticated;
+grant update (agency_base_price) on public.packages to authenticated;
+
 create table if not exists public.agency_package_bookings (
   id uuid primary key default gen_random_uuid(),
   package_id bigint not null references public.packages(id) on delete restrict,
