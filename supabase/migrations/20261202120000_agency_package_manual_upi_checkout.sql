@@ -23,7 +23,7 @@ create table if not exists public.agency_package_bookings (
   guest_count integer not null check (guest_count between 1 and 50),
   vendor_base_price numeric(12,2) not null check (vendor_base_price > 0),
   platform_token_rate numeric(5,4) not null default 0.1500 check (platform_token_rate = 0.1500),
-  platform_token_amount numeric(12,2) not null check (platform_token_amount >= 0),
+  platform_token_amount numeric(12,2) not null check (platform_token_amount = round(vendor_base_price * platform_token_rate, 2)),
   customer_total_amount numeric(12,2) not null check (customer_total_amount = vendor_base_price + platform_token_amount),
   utr_number text not null check (utr_number ~ '^[0-9]{12}$'),
   payment_status text not null default 'pending_verification'
@@ -77,7 +77,7 @@ grant update (agency_base_price) on public.packages to authenticated;
 
 -- Authenticated customers submit a package booking through this constrained RPC.
 -- No direct INSERT permission is granted on the booking table.
-create or replace function public.submit_agency_package_utr(
+create or replace function private.submit_agency_package_utr_internal(
   p_package_id bigint,
   p_customer_name text,
   p_customer_phone text,
@@ -158,6 +158,33 @@ exception
     raise exception 'This UTR has already been submitted. Check the number and try again.';
 end;
 $$;
+
+revoke all on function private.submit_agency_package_utr_internal(bigint,text,text,date,integer,text)
+  from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.submit_agency_package_utr_internal(bigint,text,text,date,integer,text)
+  to authenticated;
+
+-- Exposed RPC wrapper is SECURITY INVOKER; privileged work remains in the
+-- non-exposed private schema and independently checks auth.uid().
+create or replace function public.submit_agency_package_utr(
+  p_package_id bigint,
+  p_customer_name text,
+  p_customer_phone text,
+  p_travel_date date,
+  p_guest_count integer,
+  p_utr_number text
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $
+  select private.submit_agency_package_utr_internal(
+    p_package_id, p_customer_name, p_customer_phone,
+    p_travel_date, p_guest_count, p_utr_number
+  );
+$;
 
 revoke all on function public.submit_agency_package_utr(bigint,text,text,date,integer,text)
   from public, anon;
