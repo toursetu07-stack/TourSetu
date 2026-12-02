@@ -4092,19 +4092,22 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                 };
                 summary.append(
                     amountCard('Total package amount',totalAmount),
-                    amountCard('15% Platform Token — due now',tokenAmount,true),
+                    amountCard('Fixed / Locked Platform Commission Token (15%) — due now',tokenAmount,true),
                     amountCard('85% Vendor Balance — payable later',vendorBalance)
                 );
                 const qrArea=document.createElement('div');
                 qrArea.style.cssText='display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;';
-                const qr=document.createElement('img');qr.src='/upi-qr.png';qr.alt='Scannable TourSetu UPI QR code';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
+                const qr=document.createElement('img');qr.alt='Booking-specific TourSetu UPI QR code with the exact 15% platform token amount';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
                 const payDetails=document.createElement('div');payDetails.style.cssText='display:flex;flex-direction:column;gap:9px;flex:1;min-width:180px;';
                 const upiLabel=document.createElement('span');upiLabel.textContent='UPI ID';upiLabel.style.cssText='font-size:12px;color:#64748b;';
                 const upiValue=document.createElement('strong');upiValue.textContent=upiId;upiValue.style.cssText='font-size:17px;color:#123c35;overflow-wrap:anywhere;';
                 const copy=document.createElement('button');copy.type='button';copy.textContent='Copy UPI ID';copy.style.cssText='padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#123c35;font-weight:700;cursor:pointer;align-self:flex-start;';
                 copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(upiId);copy.textContent='Copied';}catch{copy.textContent='Copy unavailable';}});
-                const upiParams=new URLSearchParams({pa:upiId,pn:'TourSetu',am:tokenAmount.toFixed(2),cu:'INR',tn:'TourSetu booking '+booking.id});
-                const upiPay=document.createElement('a');upiPay.href='upi://pay?'+upiParams.toString();upiPay.textContent='Open UPI App';upiPay.style.cssText='display:inline-block;padding:10px 14px;background:#0f766e;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;align-self:flex-start;';
+                const upiParams=new URLSearchParams({pa:upiId,pn:'TourSetu',am:tokenAmount.toFixed(2),cu:'INR',tn:'TourSetu Booking '+booking.id+' UTR'});
+                const upiUri='upi://pay?'+upiParams.toString();
+                qr.src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&format=png&data='+encodeURIComponent(upiUri);
+                qr.addEventListener('error',()=>{qr.alt='QR unavailable. Use Open UPI App or copy the UPI ID.';qr.style.display='none';});
+                const upiPay=document.createElement('a');upiPay.href=upiUri;upiPay.textContent='Open UPI App';upiPay.style.cssText='display:inline-block;padding:10px 14px;background:#0f766e;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;align-self:flex-start;';
                 payDetails.append(upiLabel,upiValue,copy,upiPay);qrArea.append(qr,payDetails);
                 const utrForm=document.createElement('form');
                 utrForm.style.cssText='display:grid;gap:10px;';

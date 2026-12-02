@@ -120,7 +120,9 @@
         : b.payment_status==='confirmed'
           ? '<button class="secondary" data-wa-customer="'+b.id+'">WhatsApp customer</button><button class="secondary" data-wa-vendor="'+b.id+'">WhatsApp vendor</button>'
           : '—';
-      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(b.platform_token_amount)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
+      const roundedExpectedToken=Math.round(expectedToken*100)/100;
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
       $('bookings-body').append(tr);
     });
   }

@@ -49,14 +49,18 @@
     }
     $('base-price').textContent=money(vendorBalance);$('token-price').textContent=money(token);$('total-price').textContent=money(customerTotal);$('base-price-label').textContent=legacyBookingId?'85% Vendor Balance (pay later)':'Vendor base price';$('total-price-label').textContent=legacyBookingId?'Total package amount':'Customer total';
     $('upi-id').textContent=upi.upiId||'UPI ID not configured';
-    $('upi-qr').src=upi.qrPath||'/upi-qr.png';$('upi-qr').addEventListener('error',()=>{$('upi-qr').hidden=true;});
+    $('upi-qr').alt='Booking-specific TourSetu UPI QR code with the exact 15% platform token amount';
+    $('upi-qr').addEventListener('error',()=>{$('upi-qr').hidden=true;});
     if(!upi.upiId){
       const submitButton=$('checkout-form').querySelector('button[type=submit]');
       submitButton.disabled=true;submitButton.title='UPI ID must be configured before UTR submission can be enabled.';
       status('Manual UPI checkout is not active yet. TourSetu admin must configure the verified UPI ID first.');
     }else{
-      const params=new URLSearchParams({pa:upi.upiId,pn:upi.payeeName||'TourSetu',am:token.toFixed(2),cu:'INR',tn:'TourSetu package token '+pkg.id});
-      $('upi-pay').href='upi://pay?'+params.toString();$('upi-pay').classList.remove('disabled');$('upi-pay').removeAttribute('aria-disabled');
+      const paymentReference='TourSetu '+(legacyBookingId?'Booking '+legacyBookingId:'Package '+pkg.id)+' UTR';
+      const params=new URLSearchParams({pa:upi.upiId,pn:upi.payeeName||'TourSetu',am:token.toFixed(2),cu:'INR',tn:paymentReference});
+      const upiUri='upi://pay?'+params.toString();
+      $('upi-qr').src='https://api.qrserver.com/v1/create-qr-code/?size=260x260&format=png&data='+encodeURIComponent(upiUri);
+      $('upi-pay').href=upiUri;$('upi-pay').classList.remove('disabled');$('upi-pay').removeAttribute('aria-disabled');
     }
     $('copy-upi').addEventListener('click',async()=>{if(!upi.upiId){status('UPI ID has not been configured.',true);return;}try{await navigator.clipboard.writeText(upi.upiId);status('UPI ID copied.');}catch{status('Unable to copy UPI ID on this browser.',true);}});
     const today=new Date();$('travel-date').min=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
