@@ -17,6 +17,12 @@
     $('base-price').textContent=money(base);$('token-price').textContent=money(token);$('total-price').textContent=money(total);
     $('upi-id').textContent=upi.upiId||'UPI ID not configured';
     $('upi-qr').src=upi.qrPath||'/upi-qr.png';$('upi-qr').addEventListener('error',()=>{$('upi-qr').hidden=true;});
+    if(!upi.upiId){
+      const submitButton=$('checkout-form').querySelector('button[type=submit]');
+      submitButton.disabled=true;
+      submitButton.title='UPI ID must be configured before UTR submission can be enabled.';
+      status('Manual UPI checkout is not active yet. TourSetu admin must configure the verified UPI ID first.');
+    }
     if(upi.upiId){
       const params=new URLSearchParams({pa:upi.upiId,pn:upi.payeeName||'TourSetu',am:token.toFixed(2),cu:'INR',tn:'TourSetu package token '+pkg.id});
       $('upi-pay').href='upi://pay?'+params.toString();$('upi-pay').classList.remove('disabled');$('upi-pay').removeAttribute('aria-disabled');
