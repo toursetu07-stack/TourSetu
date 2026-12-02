@@ -1098,6 +1098,20 @@ async function resolveTourSetuRole(user) {
     // Admin authorization comes only from trusted app_metadata, never editable
     // user_metadata or a client-writable profile role.
     if (appRole === 'admin') return 'admin';
+
+    // The database-backed admin allowlist is the authoritative fallback for
+    // admin accounts provisioned without a trusted app_metadata role.
+    try {
+        const { data: adminEntry, error: adminError } = await getClient()
+            .from('toursetu_admin_users')
+            .select('user_id')
+            .eq('user_id', user.id)
+            .maybeSingle();
+        if (!adminError && adminEntry?.user_id) return 'admin';
+    } catch (error) {
+        console.warn('Admin allowlist lookup unavailable:', error);
+    }
+
     if (allowed.has(appRole) && appRole !== 'customer') return appRole;
     let profileRole = '';
     try {

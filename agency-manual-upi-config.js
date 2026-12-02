@@ -1,6 +1,6 @@
-/* Public-only configuration. Set the real admin UPI ID before enabling collections. Never put Supabase service_role keys here. */
-window.TOURSETU_MANUAL_UPI_CONFIG = window.TOURSETU_MANUAL_UPI_CONFIG || {
-  upiId: "",
-  payeeName: "TourSetu",
+/* Public payment destination for Agency package token checkout. */
+window.TOURSETU_MANUAL_UPI_CONFIG = {
+  upiId: "manish66884@okicici",
+  payeeName: "Manish",
   qrPath: "/upi-qr.png"
 };
