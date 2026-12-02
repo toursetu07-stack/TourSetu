@@ -73,7 +73,8 @@ serve(async (req) => {
         "Travel Date": record.travel_date,
         "Total Price": money(total),
         "15% Token Amount": money(token),
-        "85% Vendor Balance": money(vendor),
+        "Vendor Balance (stored package base)": money(vendor),
+        "Split note": "The existing manual-UPI ledger adds a 15% token to the vendor base price; this is not a 15/85 split of the displayed customer total.",
         "Submitted 12-digit UTR": record.utr_number,
         "Payment Status": record.payment_status,
         "Admin Dashboard": ADMIN_URL,
@@ -117,13 +118,18 @@ serve(async (req) => {
         "12-digit UTR": "Not submitted yet",
         "Admin Dashboard": ADMIN_URL,
       };
-      const tasks = [sendEmail(ADMIN_EMAIL, `New TourSetu agency booking — #${record.id}`, adminEmailHtml(details))];
+      const adminSent = await sendEmail(ADMIN_EMAIL, `New TourSetu agency booking — #${record.id}`, adminEmailHtml(details));
+      let agencyEmailSent = false;
       if (record.agency_email) {
-        tasks.push(sendEmail(String(record.agency_email), `New Request: ${String(record.package_title || "Agency package")}`,
-          `<div style="font-family:Arial,sans-serif;padding:20px"><h2>New Booking Request!</h2><p>Package: <strong>${esc(record.package_title)}</strong></p><p>Customer: ${esc(record.customer_email)}</p><p>Travel Date: ${esc(record.travel_date)}</p><p>Total Price: ${esc(money(total))}</p><p>Please log in to your dashboard to accept or decline this request.</p></div>`));
+        try {
+          await sendEmail(String(record.agency_email), `New Request: ${String(record.package_title || "Agency package")}`,
+            `<div style="font-family:Arial,sans-serif;padding:20px"><h2>New Booking Request!</h2><p>Package: <strong>${esc(record.package_title)}</strong></p><p>Customer: ${esc(record.customer_email)}</p><p>Travel Date: ${esc(record.travel_date)}</p><p>Total Price: ${esc(money(total))}</p><p>Please log in to your dashboard to accept or decline this request.</p></div>`);
+          agencyEmailSent = true;
+        } catch (agencyError) {
+          console.error("Agency booking email failed after admin alert was sent", agencyError);
+        }
       }
-      const sent = await Promise.all(tasks);
-      return Response.json({ success: true, notifications_sent: sent.length });
+      return Response.json({ success: true, admin_notification_id: adminSent?.id ?? null, agency_email_sent: agencyEmailSent });
     }
 
     // Preserve the existing customer confirmation email on agency approval.
