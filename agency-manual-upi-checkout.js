@@ -3,7 +3,7 @@
   const client=window.supabase?.createClient?.(cfg.url,cfg.publishableKey),$=id=>document.getElementById(id);
   const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
   const status=(text,error=false)=>{$('checkout-status').textContent=text;$('checkout-status').classList.toggle('error',error);};
-  let pkg=null,legacyBookingId=null,bookingAgencyId=null,token=0;
+  let pkg=null,legacyBookingId=null,bookingAgencyId=null,legacyBooking=null,token=0;
   async function init(){
     if(!client){status('Supabase configuration unavailable.',true);return;}
     const {data:{session}}=await client.auth.getSession();
@@ -18,7 +18,7 @@
       if(bookingError||!booking||!['approved','confirmed'].includes(String(booking.status||'').toLowerCase())||booking.hotel_id||booking.booking_type==='taxi'){
         status('This approved Agency booking is not available for manual-UPI checkout.',true);return;
       }
-      bookingAgencyId=booking.agency_id;
+      legacyBooking=booking;bookingAgencyId=booking.agency_id;
       if(!/^\d+$/.test(String(booking.package_id||''))){status('This booking is not linked to an eligible Agency package.',true);return;}
       const {data:manifest,error:manifestError}=await client.from('customer_passenger_manifests')
         .select('leader_traveler_name,whatsapp_mobile_number,total_passengers')
@@ -39,7 +39,7 @@
     if(error||!data||(!legacyBookingId&&!Number(data.agency_base_price))){status('This package is not available for manual-UPI checkout.',true);return;}
     if(legacyBookingId&&pkgAgencyMismatch(data,legacyBookingId)){status('The package does not match the approved booking. Please contact TourSetu support.',true);return;}
     pkg=data;
-    const packageAmount=legacyBookingId?Number(booking.total_price):Number(pkg.agency_base_price);
+    const packageAmount=legacyBookingId?Number(legacyBooking?.total_price):Number(pkg.agency_base_price);
     if(!Number.isFinite(packageAmount)||packageAmount<=0){status('The approved booking does not have a valid package total. Please contact TourSetu support.',true);return;}
     token=Math.round(packageAmount*.15*100)/100;
     const vendorBalance=legacyBookingId?Math.round(packageAmount*.85*100)/100:packageAmount;
