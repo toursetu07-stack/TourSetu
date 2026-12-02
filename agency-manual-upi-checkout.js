@@ -13,7 +13,7 @@
       if(!/^\d+$/.test(bookingParam)){status('A valid existing booking ID is required.',true);return;}
       legacyBookingId=Number(bookingParam);
       const {data:booking,error:bookingError}=await client.from('bookings')
-        .select('id,customer_id,status,package_id,agency_id,package_title,travel_date,hotel_id,booking_type')
+        .select('id,customer_id,status,package_id,agency_id,package_title,travel_date,total_price,hotel_id,booking_type')
         .eq('id',legacyBookingId).eq('customer_id',session.user.id).maybeSingle();
       if(bookingError||!booking||!['approved','confirmed'].includes(String(booking.status||'').toLowerCase())||booking.hotel_id||booking.booking_type==='taxi'){
         status('This approved Agency booking is not available for manual-UPI checkout.',true);return;
@@ -36,9 +36,14 @@
     }
     if(!/^\d+$/.test(packageParam||'')){status('A valid package ID is required.',true);return;}
     const {data,error}=await client.from('packages').select('id,title,destination,description,agency_base_price,agency_id').eq('id',Number(packageParam)).maybeSingle();
-    if(error||!data||!Number(data.agency_base_price)){status('This package is not enabled for manual-UPI checkout yet. Ask the agency or TourSetu admin to configure its vendor base price.',true);return;}
+    if(error||!data||(!legacyBookingId&&!Number(data.agency_base_price))){status('This package is not available for manual-UPI checkout.',true);return;}
     if(legacyBookingId&&pkgAgencyMismatch(data,legacyBookingId)){status('The package does not match the approved booking. Please contact TourSetu support.',true);return;}
-    pkg=data;const base=Number(pkg.agency_base_price);token=Math.round(base*.15*100)/100;
+    pkg=data;
+    const packageAmount=legacyBookingId?Number(booking.total_price):Number(pkg.agency_base_price);
+    if(!Number.isFinite(packageAmount)||packageAmount<=0){status('The approved booking does not have a valid package total. Please contact TourSetu support.',true);return;}
+    token=Math.round(packageAmount*.15*100)/100;
+    const vendorBalance=legacyBookingId?Math.round(packageAmount*.85*100)/100:packageAmount;
+    const customerTotal=legacyBookingId?packageAmount:packageAmount+token;
     if(!legacyBookingId){
       $('package-info').innerHTML='<h2></h2><p class="hint"></p>';$('package-info').querySelector('h2').textContent=pkg.title||pkg.destination||'Agency package';$('package-info').querySelector('p').textContent=pkg.description||'Agency tour package';
     }
