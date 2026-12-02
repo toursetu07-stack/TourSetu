@@ -100,6 +100,9 @@ begin
   if v_manifest.total_passengers not between 1 and 50 then
     raise exception 'Passenger manifest must contain between 1 and 50 guests';
   end if;
+  if char_length(trim(v_manifest.leader_traveler_name)) not between 2 and 100 then
+    raise exception 'Passenger name must contain between 2 and 100 characters for the payment record';
+  end if;
 
   v_customer_phone := regexp_replace(coalesce(v_manifest.whatsapp_mobile_number,''),'[^0-9]','','g');
   if length(v_customer_phone) = 12 and left(v_customer_phone,2) = '91' then
