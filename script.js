@@ -1136,6 +1136,67 @@ async function resolveTourSetuRole(user) {
     return allowed.has(metadataRole) ? metadataRole : 'customer';
 }
 
+async function isVerifiedTourSetuAdmin(user) {
+    if (!user?.id) return false;
+    const client = getClient();
+    if (!client) return false;
+    try {
+        const { data: authData, error: authError } = await client.auth.getUser();
+        if (authError || authData?.user?.id !== user.id) return false;
+        // Prefer the database authorization function; its result is computed
+        // server-side from auth.uid() and the admin allowlist.
+        const { data: rpcResult, error: rpcError } = await client.rpc('is_toursetu_admin');
+        if (!rpcError && rpcResult === true) return true;
+        // Compatibility fallback for deployments where RPC EXECUTE is not
+        // granted to authenticated yet. RLS still controls this query.
+        const { data: entry, error: entryError } = await client
+            .from('toursetu_admin_users').select('user_id')
+            .eq('user_id', user.id).maybeSingle();
+        return !entryError && entry?.user_id === user.id;
+    } catch (error) {
+        console.warn('Server-side admin verification failed:', error);
+        return false;
+    }
+}
+
+function renderVerifiedAdminPortalChoice(user) {
+    const app = document.getElementById('app');
+    if (!app) return;
+    document.getElementById('verified-admin-portal-choice')?.remove();
+
+    const panel = document.createElement('section');
+    panel.id = 'verified-admin-portal-choice';
+    panel.setAttribute('aria-labelledby', 'verified-admin-portal-title');
+    panel.style.cssText = 'max-width:430px;margin:18px auto 0;padding:22px;background:#fff;border:1px solid #fed7aa;border-radius:16px;box-shadow:0 10px 28px rgba(15,23,42,.08);text-align:center;';
+    const heading = document.createElement('h2');
+    heading.id = 'verified-admin-portal-title';
+    heading.textContent = 'Choose your TourSetu portal';
+    heading.style.cssText = 'margin:0 0 8px;color:#1f2937;font-size:20px;';
+    const note = document.createElement('p');
+    note.textContent = 'Admin access verified for ' + (user.email || 'your account') + '.';
+    note.style.cssText = 'margin:0 0 18px;color:#64748b;font-size:13px;overflow-wrap:anywhere;';
+    const customer = document.createElement('button');
+    customer.type = 'button';
+    customer.textContent = 'Continue to Customer App';
+    customer.style.cssText = 'display:block;width:100%;padding:13px 16px;margin:10px 0;border:0;border-radius:9px;background:#ff9f43;color:#fff;font-weight:700;cursor:pointer;';
+    customer.addEventListener('click', async () => {
+        const verified = await isVerifiedTourSetuAdmin(user);
+        if (!verified) { window.location.replace('/signin.html'); return; }
+        await renderCustomerHomepage(user);
+    });
+    const admin = document.createElement('button');
+    admin.type = 'button';
+    admin.textContent = 'Open Admin Dashboard';
+    admin.style.cssText = 'display:block;width:100%;padding:13px 16px;margin:10px 0;border:0;border-radius:9px;background:#1f2937;color:#fff;font-weight:700;cursor:pointer;';
+    admin.addEventListener('click', async () => {
+        const verified = await isVerifiedTourSetuAdmin(user);
+        if (!verified) { window.location.replace('/signin.html'); return; }
+        window.location.replace('/admin');
+    });
+    panel.append(heading, note, customer, admin);
+    app.append(panel);
+}
+
 async function showDashboard(user) {
     window.currentTourSetuUser = user;
     const role = await resolveTourSetuRole(user);
@@ -1143,7 +1204,20 @@ async function showDashboard(user) {
         window.identifyOneSignalUser(user.id);
     }
     if(role==='admin'){
-        window.location.replace('/admin');
+        const params = new URLSearchParams(window.location.search || '');
+        const requestedNext = params.get('next');
+        const wantsAdmin = requestedNext === '/admin' || requestedNext === 'https://toursetu.in/admin';
+        const verifiedAdmin = await isVerifiedTourSetuAdmin(user);
+        if (!verifiedAdmin) {
+            window.location.replace('/signin.html');
+            return;
+        }
+        if (wantsAdmin) {
+            window.location.replace('/admin');
+            return;
+        }
+        renderAuthUI();
+        renderVerifiedAdminPortalChoice(user);
         return;
     }
     if(role==='driver'){
