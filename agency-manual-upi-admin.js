@@ -2,7 +2,7 @@
   const cfg = window.__TOURSETU_SUPABASE_CONFIG__ || {};
   const client = window.supabase?.createClient?.(cfg.url, cfg.publishableKey);
   const $ = (id) => document.getElementById(id);
-  let packages = [], bookings = [], legacyBookings = [];
+  let packages = [], bookings = [], legacyBookings = [], agencyProfiles = [], bookingManifests = [], vehicleAssignments = [];
   const money = (v) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const msg = (text, error=false) => { $('status').textContent=text; $('status').classList.toggle('error',error); };
@@ -59,14 +59,26 @@
   async function refresh(){
     msg('Refreshing…');
     const [p,b,legacy]=await Promise.all([
-      client.from('packages').select('id,title,destination,agency_id,agency_base_price').order('created_at',{ascending:false}).limit(250),
+      client.from('packages').select('id,title,destination,starting_location,vehicles,start_tour_timing,agency_id,agency_base_price').order('created_at',{ascending:false}).limit(250),
       client.from('agency_package_bookings').select('*').order('created_at',{ascending:false}).limit(500),
-      client.from('bookings').select('id,package_id,package_title,created_at,customer_email,customer_phone,customer_address,travel_date,selected_vehicles,total_price,status,agency_id,agency_contact').order('created_at',{ascending:false}).limit(1000)
+      client.from('bookings').select('id,package_id,package_title,created_at,customer_email,customer_phone,customer_address,travel_date,selected_vehicles,total_price,status,agency_id,agency_contact,booked_ghoda_qty,booked_dandi_qty,booked_kandi_qty,booked_pitthu_qty,keda_ghoda_qty,keda_dandi_qty,keda_kandi_qty,keda_pitthu_qty,vaishno_ghoda_qty,vaishno_dandi_qty,vaishno_pitthu_qty,vaishno_palki_qty').order('created_at',{ascending:false}).limit(1000)
     ]);
     if(p.error){msg('Could not load packages: '+p.error.message,true);return;}
     if(b.error){msg('Could not load UTR bookings: '+b.error.message,true);return;}
     if(legacy.error){msg('Could not load platform bookings: '+legacy.error.message,true);return;}
     packages=p.data||[];bookings=b.data||[];legacyBookings=legacy.data||[];
+    const agencyIds=[...new Set(bookings.map(x=>x.agency_id).concat(legacyBookings.map(x=>x.agency_id)).filter(Boolean))];
+    const legacyIds=[...new Set(bookings.map(x=>Number(x.legacy_booking_id)).concat(legacyBookings.map(x=>Number(x.id))).filter(Number.isFinite))];
+    const [profilesResult,manifestResult,assignmentResult]=await Promise.all([
+      agencyIds.length?client.from('profiles').select('id,company_name,phone,role').in('id',agencyIds):Promise.resolve({data:[],error:null}),
+      legacyIds.length?client.from('customer_passenger_manifests').select('booking_id,leader_traveler_name,whatsapp_mobile_number,exact_pickup_address,adults_count,kids_count,total_passengers').in('booking_id',legacyIds):Promise.resolve({data:[],error:null}),
+      legacyIds.length?client.from('agency_booking_vehicle_assignments').select('booking_id,agency_id,vehicle_model_name,vehicle_registration_number,assigned_driver_name,driver_contact_number').in('booking_id',legacyIds):Promise.resolve({data:[],error:null})
+    ]);
+    agencyProfiles=profilesResult.data||[];
+    bookingManifests=manifestResult.data||[];
+    vehicleAssignments=assignmentResult.data||[];
+    const detailErrors=[profilesResult.error,manifestResult.error,assignmentResult.error].filter(Boolean);
+    if(detailErrors.length) console.warn('Some admin booking detail lookups were unavailable:',detailErrors.map(x=>x.message));
     $('kpi-total').textContent=bookings.length;
     $('kpi-pending').textContent=bookings.filter(x=>x.payment_status==='pending_verification').length;
     $('kpi-confirmed').textContent=bookings.filter(x=>x.payment_status==='confirmed').length;
@@ -108,6 +120,94 @@
       body.append(tr);
     });
   }
+  const packageFor = (b, legacy) => packages.find(p=>Number(p.id)===Number(b.package_id||legacy?.package_id));
+  const agencyFor = (b, legacy) => agencyProfiles.find(p=>p.id===(b.agency_id||legacy?.agency_id));
+  const manifestFor = (b, legacy) => {
+    const id=Number(b.legacy_booking_id||legacy?.id);
+    return Number.isFinite(id)?bookingManifests.find(x=>Number(x.booking_id)===id):null;
+  };
+  const formatTourTime = (value) => {
+    if(!value)return '';
+    const m=String(value).match(/^(\d{1,2}):(\d{2})/);
+    if(!m)return String(value);
+    const h=Number(m[1]),minute=m[2],suffix=h>=12?'PM':'AM';
+    return (h%12||12)+':'+minute+' '+suffix;
+  };
+  const vehicleSummary = (b, legacy, pkg) => {
+    const assigned=vehicleAssignments.filter(x=>Number(x.booking_id)===Number(b.legacy_booking_id||legacy?.id));
+    const items=[];
+    assigned.forEach(v=>items.push([v.vehicle_model_name||'Vehicle',v.vehicle_registration_number?'Reg. '+v.vehicle_registration_number:'',v.assigned_driver_name?'Driver '+v.assigned_driver_name:'',v.driver_contact_number?'Driver phone '+v.driver_contact_number:''].filter(Boolean).join(' — ')));
+    const raw=pkg?.vehicles;
+    if(!items.length&&raw){
+      let parsed=raw;
+      if(typeof parsed==='string'){try{parsed=JSON.parse(parsed);}catch{}}
+      if(Array.isArray(parsed)) parsed.forEach(v=>{
+        if(typeof v==='string')items.push(v);
+        else if(v&&typeof v==='object'){
+          const name=v.vehicle_name||v.name||v.model||v.vehicle_type||v.type||v.title||'Vehicle';
+          const qty=v.quantity??v.qty??v.count;
+          items.push(String(name)+(qty!==undefined?' × '+qty:''));
+        }
+      });
+      else if(parsed&&typeof parsed==='object') Object.entries(parsed).forEach(([name,v])=>{
+        if(v===null||v===false||v===0)return;
+        if(typeof v==='number')items.push(name+' × '+v);
+        else if(typeof v==='string')items.push(name+': '+v);
+        else if(typeof v==='object')items.push(name+(v.quantity||v.qty?' × '+(v.quantity||v.qty):''));
+        else items.push(name);
+      });
+    }
+    if(!items.length&&legacy?.selected_vehicles)items.push(String(legacy.selected_vehicles));
+    if(!items.length){
+      const qtyFields=['booked_ghoda_qty','booked_dandi_qty','booked_kandi_qty','booked_pitthu_qty','keda_ghoda_qty','keda_dandi_qty','keda_kandi_qty','keda_pitthu_qty','vaishno_ghoda_qty','vaishno_dandi_qty','vaishno_pitthu_qty','vaishno_palki_qty'];
+      qtyFields.forEach(k=>{if(Number(legacy?.[k]||0)>0)items.push(k.replace(/_qty$/,'').replaceAll('_',' ')+' × '+legacy[k]);});
+    }
+    return items.length?items.map((v,i)=>(i+1)+'. '+v).join('\n'):'Not recorded on this booking';
+  };
+  function vendorOperationalMessage(b){
+    const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));
+    const pkg=packageFor(b,legacy),agency=agencyFor(b,legacy),manifest=manifestFor(b,legacy);
+    const bookingId=b.legacy_booking_id||legacy?.id||b.id;
+    const date=b.travel_date||legacy?.travel_date||'Not recorded';
+    const timing=formatTourTime(pkg?.start_tour_timing)||'Not recorded';
+    const pickup=manifest?.exact_pickup_address||legacy?.customer_address||pkg?.starting_location||'Not recorded';
+    const leader=manifest?.leader_traveler_name||b.customer_name||legacy?.customer_email||'Not recorded';
+    const leaderPhone=manifest?.whatsapp_mobile_number||b.customer_phone||legacy?.customer_phone||'Not recorded';
+    const adults=manifest?.adults_count,kids=manifest?.kids_count,total=manifest?.total_passengers||b.guest_count;
+    const passengerLine=adults!==null&&adults!==undefined
+      ? 'Adults: '+adults+' | Kids: '+(kids??0)+' | Total: '+(total??(Number(adults)+Number(kids||0)))
+      : 'Total guests/passengers: '+(total??'Not recorded')+' (adult/kid split not recorded)';
+    const legacySplit=Boolean(b.legacy_booking_id);
+    const packageTotal=Number(legacySplit?(b.package_total_amount??legacy?.total_price??b.customer_total_amount):(b.customer_total_amount??b.package_total_amount??legacy?.total_price??0));
+    const token=Number(b.platform_token_amount??(legacySplit?packageTotal*.15:Number(b.vendor_base_price||0)*.15));
+    const vendorBalance=Number(legacySplit?(b.vendor_balance_amount??packageTotal*.85):(b.vendor_balance_amount??b.vendor_base_price??0));
+    const tokenStatus=['confirmed','verified','paid'].includes(String(b.payment_status||'').toLowerCase())?'Paid / verified to TourSetu':String(b.payment_status||'Status not recorded');
+    const vehicleText=vehicleSummary(b,legacy,pkg);
+    return [
+      'TOURSETU — VENDOR BOOKING OPERATIONS',
+      'Booking / Request ID: '+bookingId+(b.id!==bookingId?' | Payment ledger ID: '+b.id:''),
+      'Package: '+(b.package_title||legacy?.package_title||pkg?.title||'Not recorded'),
+      'Assigned Agency: '+(agency?.company_name||'Agency profile name unavailable')+' ('+(agency?.id||b.agency_id||legacy?.agency_id||'ID unavailable')+')',
+      'Travel date: '+date,
+      'Tour start timing: '+timing,
+      'Exact pickup address / location: '+pickup,
+      'Leader traveler: '+leader,
+      'Leader contact / WhatsApp: '+leaderPhone,
+      'Passengers: '+passengerLine,
+      'Booked vehicles:\n'+vehicleText,
+      'PAYMENT DETAILS',
+      'Total package amount: '+money(packageTotal),
+      '15% Platform Token: '+money(token)+' ('+tokenStatus+')',
+      'UTR: '+(b.utr_number||'Not recorded'),
+      (legacySplit?'85% Vendor Balance':'Vendor base balance')+' to collect directly from customer at pickup / meetup: '+money(vendorBalance),
+      'Please coordinate pickup and collect the vendor balance directly from the customer. TourSetu platform token is handled separately.'
+    ].join('\n');
+  }
+  const vendorPhoneFor = (b) => {
+    const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));
+    const agency=agencyFor(b,legacy);
+    return phoneForWa(agency?.phone)||phoneForWa(b.vendor_phone_snapshot)||'';
+  };
   function renderBookings(){
     const status=$('status-filter').value,q=$('booking-search').value.trim().toLowerCase();
     const rows=bookings.filter(b=>(!status||b.payment_status===status)&&[b.customer_name,b.customer_phone,b.utr_number,b.package_title].some(v=>String(v||'').toLowerCase().includes(q)));
@@ -119,7 +219,7 @@
       const actions=b.payment_status==='pending_verification'
         ? '<button class="primary" data-verify="confirmed" data-id="'+b.id+'">Confirm</button><button class="danger" data-verify="rejected" data-id="'+b.id+'">Reject</button>'
         : b.payment_status==='confirmed'
-          ? '<button class="secondary" data-wa-customer="'+b.id+'">WhatsApp customer</button><button class="secondary" data-wa-vendor="'+b.id+'">WhatsApp vendor</button>'
+          ? '<button class="secondary" data-wa-customer="'+b.id+'">WhatsApp customer</button>'+(vendorPhoneFor(b)?'<button class="secondary" data-wa-vendor="'+b.id+'">WhatsApp vendor</button>':'<button class="secondary" disabled title="Assigned agency WhatsApp number is missing or invalid">Vendor phone unavailable</button><small class="error">Cannot open WhatsApp: assigned agency has no valid phone number.</small>')
           : '—';
       const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
       const roundedExpectedToken=Math.round(expectedToken*100)/100;
@@ -148,11 +248,16 @@
     }
     const customer=e.target.closest('[data-wa-customer]');const vendor=e.target.closest('[data-wa-vendor]');
     if(customer||vendor){
-      const b=bookings.find(x=>x.id===(customer||vendor).dataset.waCustomer||(x.id===(vendor||{}).dataset.waVendor));if(!b)return;
-      const text=customer
-        ? 'Hello '+b.customer_name+', your TourSetu booking for '+b.package_title+' is confirmed. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. TourSetu token received: '+money(b.platform_token_amount)+'. Vendor balance to pay directly: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.'
-        : 'Hello, a TourSetu customer booking is confirmed for your package '+b.package_title+'. Customer: '+b.customer_name+'. Phone: '+b.customer_phone+'. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. Vendor base amount payable directly to you: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.';
-      wa(customer?b.customer_phone:b.vendor_phone_snapshot,text);
+      const target=customer||vendor;
+      const b=bookings.find(x=>String(x.id)===String(customer?customer.dataset.waCustomer:vendor.dataset.waVendor));if(!b)return;
+      if(customer){
+        const text='Hello '+b.customer_name+', your TourSetu booking for '+b.package_title+' is confirmed. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. TourSetu token received: '+money(b.platform_token_amount)+'. Vendor balance to pay directly: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.';
+        wa(b.customer_phone,text);
+      }else{
+        const phone=vendorPhoneFor(b);
+        if(!phone){msg('WhatsApp not opened. The assigned agency/vendor phone number is missing or invalid on this booking and agency profile.',true);return;}
+        wa(phone,vendorOperationalMessage(b));
+      }
     }
   });
   $('refresh').addEventListener('click',refresh);
