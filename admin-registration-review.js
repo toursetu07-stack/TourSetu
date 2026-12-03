@@ -53,7 +53,7 @@
       detail=[['Hotel / property name',name],['Owner name',profile?.full_name],['Owner phone / WhatsApp',phone],['Email',email],['Address',h.address],['City',h.city],['Nearest temple / landmark',h.nearest_temple],['Total rooms',h.total_rooms],['Available rooms',h.available_rooms],['Room price / night',money(h.room_price_per_night)],['Room categories',extra?.rooms?.map(x=>x.room_type+' · '+money(x.price_per_night??x.specific_price)+' · '+(x.total_rooms??'')+' rooms').join('; ')],['Submitted',date(row.created_at)],['Verification status',state],['Denial note',row.denial_reason]];
       const paths=[['Uttarakhand tourism registration',row.uttarakhand_tourism_utbm_registration_path],['Trade / local authority licence',row.trade_license_local_authority_license_path],['GST / MSME / Udyam certificate',row.gst_certificate_msme_udyam_path],['Fire safety NOC',row.fire_safety_noc_path],['Police NOC',row.police_noc_path]];
       docs=await Promise.all(paths.filter(x=>x[1]).map(x=>doc('hotel-verification-documents',x[1],x[0])));
-      const urls=[...(h.hotel_photos||[]),...(h.parking_photos||[]),...(h.front_pictures_urls||[]),...(h.room_image?[h.room_image]:[]),...(extra?.rooms||[]).flatMap(x=>x.room_photos_urls||[])].filter(Boolean);
+      const urls=[...(h.hotel_photos||[]),...(h.parking_photos||[]),...(h.front_pictures_urls||[]),...(h.room_image?[h.room_image]:[]),...(extra?.rooms||[]).flatMap(x=>x.room_photos_urls||[]),...(extra?.roomItems||[]).flatMap(x=>x.room_photos_urls||[])].filter(Boolean);
       photos=await Promise.all(urls.map((x,i)=>photo(x,'Hotel photo '+(i+1))));
     }else{
       const vehicles=extra?.vehicles||[];
@@ -98,7 +98,7 @@
     // Load room details only for hotels, retaining a bounded query.
     for(const item of records.filter(x=>x.type==='hotel')){
       const hotel= item.extra.hotel;
-      if(hotel){const rr=await db.from('room_categories').select('room_type,price_per_night,total_rooms,available_rooms').eq('hotel_id',hotel.hotel_id);item.extra.rooms=rr.data||[];}
+      if(hotel){const [rr,ri]=await Promise.all([db.from('room_categories').select('room_type,price_per_night,total_rooms,available_rooms').eq('hotel_id',hotel.hotel_id),db.from('rooms').select('room_type,specific_price,total_rooms,available_rooms,room_photos_urls').eq('hotel_id',hotel.hotel_id)]);item.extra.rooms=rr.data||[];item.extra.roomItems=ri.data||[];}
       else item.extra.rooms=[];
     }
     const html=[];
