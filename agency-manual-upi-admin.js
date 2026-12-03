@@ -128,7 +128,7 @@
   };
   const formatTourTime = (value) => {
     if(!value)return '';
-    const m=String(value).match(/^(\\d{1,2}):(\\d{2})/);
+    const m=String(value).match(/^(\d{1,2}):(\d{2})/);
     if(!m)return String(value);
     const h=Number(m[1]),minute=m[2],suffix=h>=12?'PM':'AM';
     return (h%12||12)+':'+minute+' '+suffix;
@@ -162,7 +162,7 @@
       const qtyFields=['booked_ghoda_qty','booked_dandi_qty','booked_kandi_qty','booked_pitthu_qty','keda_ghoda_qty','keda_dandi_qty','keda_kandi_qty','keda_pitthu_qty','vaishno_ghoda_qty','vaishno_dandi_qty','vaishno_pitthu_qty','vaishno_palki_qty'];
       qtyFields.forEach(k=>{if(Number(legacy?.[k]||0)>0)items.push(k.replace(/_qty$/,'').replaceAll('_',' ')+' × '+legacy[k]);});
     }
-    return items.length?items.map((v,i)=>(i+1)+'. '+v).join('\\n'):'Not recorded on this booking';
+    return items.length?items.map((v,i)=>(i+1)+'. '+v).join('\n'):'Not recorded on this booking';
   };
   function vendorOperationalMessage(b){
     const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));
@@ -194,14 +194,14 @@
       'Leader traveler: '+leader,
       'Leader contact / WhatsApp: '+leaderPhone,
       'Passengers: '+passengerLine,
-      'Booked vehicles:\\n'+vehicleText,
+      'Booked vehicles:\n'+vehicleText,
       'PAYMENT DETAILS',
       'Total package amount: '+money(packageTotal),
       '15% Platform Token: '+money(token)+' ('+tokenStatus+')',
       'UTR: '+(b.utr_number||'Not recorded'),
       (legacySplit?'85% Vendor Balance':'Vendor base balance')+' to collect directly from customer at pickup / meetup: '+money(vendorBalance),
       'Please coordinate pickup and collect the vendor balance directly from the customer. TourSetu platform token is handled separately.'
-    ].join('\\n');
+    ].join('\n');
   }
   const vendorPhoneFor = (b) => {
     const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));
