@@ -1,0 +1,1 @@
+CREATE POLICY "TourSetu admins read agency profile details" ON public.agency_profiles FOR SELECT TO authenticated USING (public.is_toursetu_admin());
