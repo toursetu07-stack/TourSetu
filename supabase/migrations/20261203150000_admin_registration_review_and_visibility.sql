@@ -41,7 +41,7 @@ UPDATE public.driver_vehicles v
 
 -- The public marketplace view exposes only active vehicles belonging to approved drivers.
 CREATE OR REPLACE VIEW public.active_driver_vehicles
-WITH (security_invoker = true, security_barrier = true)
+WITH (security_barrier = true)
 AS
 SELECT v.id,
        v.driver_id,
