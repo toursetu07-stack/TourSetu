@@ -3778,7 +3778,10 @@ if (selectedType === 'hotel') {
         const paid=status==='paid';
         const utrState=String(ledger?.payment_status||'').toLowerCase();
         const hasSubmittedUtr=!!String(ledger?.utr_number||'').trim()||['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
-        const vendorBalanceAmount=Number(ledger?.vendor_balance_amount ?? (Number(b.total_price||0)*0.85));
+        const vendorBaseAmount=Number(ledger?.vendor_base_price ?? b.total_price ?? 0);
+        const platformCommissionAmount=Number(ledger?.platform_token_amount ?? Math.round(vendorBaseAmount*.15*100)/100);
+        const customerTotalAmount=Number(ledger?.customer_total_amount ?? vendorBaseAmount+platformCommissionAmount);
+        const vendorBalanceAmount=Number(ledger?.vendor_balance_amount ?? vendorBaseAmount);
         const moneyInr=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(value||0));
         const cancelled=status==='cancelled';
         const denied=status==='denied'||status==='rejected';
@@ -3792,7 +3795,7 @@ if (selectedType === 'hotel') {
         let friendlyStatus=status.toUpperCase();
         if(friendlyStatus==='APPROVED')friendlyStatus='CONFIRMED (PENDING PAYMENT)';
         if(hasSubmittedUtr&&!['confirmed','verified','paid'].includes(utrState)&&!paid)friendlyStatus='UTR SUBMITTED — WAITING FOR ADMIN VERIFICATION';
-        else if(hasSubmittedUtr&&!paid)friendlyStatus='15% TOKEN SUBMITTED — ADMIN VERIFICATION';
+        else if(hasSubmittedUtr&&!paid)friendlyStatus='15% COMMISSION SUBMITTED — ADMIN VERIFICATION';
 
         const card=document.createElement('div');
         card.className='card';
@@ -3808,6 +3811,7 @@ if (selectedType === 'hotel') {
         const travelLabel=b.travel_date?new Date(b.travel_date).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}):'Not Set';
         appendAgencyText(meta,'div','📅 Travel Date: '+travelLabel,'margin-bottom:6px;color:#e67e22;font-weight:bold;');
         appendAgencyText(meta,'div','🚗 Vehicles: '+(b.selected_vehicles||'Not specified'),'margin-bottom:4px;');
+        if(vendorBaseAmount>0){appendAgencyText(meta,'div','Vendor Base Price (100%): '+moneyInr(vendorBaseAmount),'margin-top:7px;font-weight:700;color:#123c35;');appendAgencyText(meta,'div','TourSetu Platform Commission (15%): '+moneyInr(platformCommissionAmount),'margin-top:3px;');appendAgencyText(meta,'div','Customer Total: '+moneyInr(customerTotalAmount),'margin-top:3px;font-weight:800;color:#123c35;');}
 
         const trek=[];
         if(Number(b.keda_ghoda_qty)>0)trek.push('🐴 Ghoda ('+Number(b.keda_ghoda_qty)+')');
@@ -3859,7 +3863,7 @@ if (selectedType === 'hotel') {
                 appendAgencyText(statusPanel,'small','Your 12-digit UTR has been received. Please wait for admin verification.','color:#7c5b2e;line-height:1.5;');
             }else if(status==='pending' && !approved){
                 appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% token payment.','color:#7c5b2e;line-height:1.5;');
+                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% commission payment.','color:#7c5b2e;line-height:1.5;');
             }else{
                 appendAgencyText(statusPanel,'p','🔒 Contact Details Locked','margin:0;color:#636e72;font-size:13px;');
                 appendAgencyText(statusPanel,'small','Available only after payment is confirmed');
@@ -3869,7 +3873,7 @@ if (selectedType === 'hotel') {
                 paymentButton.type='button';
                 paymentButton.dataset.agencyRequestAction='payment';
                 paymentButton.dataset.bookingId=String(b.id||'');
-                paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PROCEED TO PAYMENT (₹'+Number(b.total_price||0).toLocaleString('en-IN')+')';
+                paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION (₹'+platformCommissionAmount.toLocaleString('en-IN')+')';
                 paymentButton.style.cssText='margin-top:10px;background:#2ecc71;color:#fff;width:100%;padding:10px;border:0;border-radius:5px;cursor:pointer;font-weight:bold;';
                 statusPanel.appendChild(paymentButton);
             }
@@ -3878,8 +3882,8 @@ if (selectedType === 'hotel') {
             const balanceNotice=document.createElement('div');
             balanceNotice.setAttribute('role','status');
             balanceNotice.style.cssText='margin-top:14px;padding:15px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;font-size:14px;line-height:1.55;';
-            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 85% Vendor Balance — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
-            const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+moneyInr(vendorBalanceAmount)+' pay kar dein.';balanceText.style.cssText='display:block;font-weight:700;';
+            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
+            const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.cssText='display:block;font-weight:700;';
             balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
         }
 
@@ -3912,7 +3916,7 @@ if (selectedType === 'hotel') {
     let ledgersByBookingId={};
     if(bookingIds.length){
         const {data:paymentLedgers,error:ledgerError}=await client.from('agency_package_bookings')
-            .select('id,legacy_booking_id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
+            .select('id,legacy_booking_id,utr_number,payment_status,vendor_base_price,platform_token_amount,customer_total_amount,vendor_balance_amount,package_total_amount')
             .eq('customer_id',user.id).in('legacy_booking_id',bookingIds);
         if(ledgerError){console.error('Customer UTR ledger lookup failed:',ledgerError);}
         else{ledgersByBookingId=Object.fromEntries((paymentLedgers||[]).map(ledger=>[String(ledger.legacy_booking_id),ledger]));}
@@ -3963,21 +3967,23 @@ window.openCustomerUtrConfirmation = function(booking, ledger) {
     const utr=String(ledger?.utr_number||'');
     const state=String(ledger?.payment_status||'').toLowerCase();
     const verified=['confirmed','verified','paid'].includes(state)||String(booking?.status||'').toLowerCase()==='paid';
-    const total=Number(ledger?.package_total_amount??booking?.total_price??0);
-    const balance=Number(ledger?.vendor_balance_amount??(total*.85));
+    const base=Number(ledger?.vendor_base_price??booking?.total_price??0);
+    const commission=Number(ledger?.platform_token_amount??Math.round(base*.15*100)/100);
+    const total=Number(ledger?.customer_total_amount??base+commission);
+    const balance=Number(ledger?.vendor_balance_amount??base);
     const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
     const overlay=document.createElement('div');overlay.id='customer-utr-confirmation-modal';
     overlay.style.cssText='position:fixed;inset:0;z-index:100003;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;';
     const dialog=document.createElement('section');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
     dialog.style.cssText='width:min(560px,100%);background:#fff;border-radius:18px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);';
     const heading=document.createElement('h2');heading.textContent=verified?'✅ UTR Verified':'✅ UTR Submitted';heading.style.cssText='margin:0 0 8px;color:#123c35;';
-    const intro=document.createElement('p');intro.textContent=verified?'Your 15% Platform Token has been verified. Your passenger manifest is already saved.':'Your 12-digit UTR is submitted and awaiting admin verification. Your passenger manifest is already saved.';intro.style.cssText='color:#475569;line-height:1.55;margin:0 0 16px;';
+    const intro=document.createElement('p');intro.textContent=verified?'Your 15% TourSetu commission has been verified. Your passenger manifest is already saved.':'Your 12-digit UTR is submitted and awaiting admin verification. Your passenger manifest is already saved.';intro.style.cssText='color:#475569;line-height:1.55;margin:0 0 16px;';
     const details=document.createElement('div');details.style.cssText='padding:14px;background:#f1f5f9;border-radius:12px;display:grid;gap:9px;margin-bottom:14px;';
     const row=(label,value)=>{const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;';const l=document.createElement('span');l.textContent=label;l.style.color='#64748b';const v=document.createElement('strong');v.textContent=value;line.append(l,v);details.appendChild(line);};
-    row('Booking ID',String(booking?.id||''));row('Submitted 12-digit UTR',utr||'Not available');row('15% Platform Token',money(ledger?.platform_token_amount??total*.15));row('Verification Status',verified?'Verified':'Pending admin verification');
+    row('Booking ID',String(booking?.id||''));row('Submitted 12-digit UTR',utr||'Not available');row('Vendor Base Price (100%)',money(base));row('TourSetu Commission (15%)',money(commission));row('Customer Total',money(total));row('Verification Status',verified?'Verified':'Pending admin verification');
     const balanceBox=document.createElement('div');balanceBox.style.cssText='padding:15px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;line-height:1.55;margin-bottom:16px;';
-    const balanceTitle=document.createElement('strong');balanceTitle.textContent='85% Vendor Balance — '+money(balance);balanceTitle.style.cssText='display:block;font-size:17px;margin-bottom:5px;';
-    const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+money(balance)+' pay kar dein.';balanceText.style.fontWeight='700';balanceBox.append(balanceTitle,balanceText);
+    const balanceTitle=document.createElement('strong');balanceTitle.textContent='100% Vendor Base Price — '+money(balance);balanceTitle.style.cssText='display:block;font-size:17px;margin-bottom:5px;';
+    const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.fontWeight='700';balanceBox.append(balanceTitle,balanceText);
     const actions=document.createElement('div');actions.style.cssText='display:grid;gap:10px;';
     const whatsapp=document.createElement('a');whatsapp.href='https://wa.me/919286166994?text='+encodeURIComponent(['TourSetu booking UTR status','Booking ID: '+booking.id,'12-digit UTR: '+(utr||'Not available'),'Status: '+(verified?'Verified':'Pending admin verification')].join('\n'));whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';whatsapp.textContent='Notify Admin on WhatsApp';whatsapp.style.cssText='display:block;text-align:center;padding:13px;background:#128c7e;color:#fff;border-radius:9px;text-decoration:none;font-weight:800;';
     const close=document.createElement('button');close.type='button';close.textContent='Close';close.style.cssText='padding:12px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;font-weight:700;cursor:pointer;';close.addEventListener('click',()=>overlay.remove());
@@ -3998,7 +4004,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
     if (bookingError || !booking) { alert('Booking could not be verified. Please refresh and try again.'); return; }
     // Check the customer's own persisted UTR before any manifest UI or approval gate.
     const {data:existingLedger,error:ledgerError}=await client.from('agency_package_bookings')
-        .select('id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
+        .select('id,utr_number,payment_status,vendor_base_price,platform_token_amount,customer_total_amount,vendor_balance_amount,package_total_amount')
         .eq('legacy_booking_id',Number(booking.id)).eq('customer_id',user.id).maybeSingle();
     if(ledgerError){console.error('Existing customer UTR status lookup failed:',ledgerError);alert('Payment status could not be checked safely. Please refresh and try again.');return;}
     const paymentState=String(existingLedger?.payment_status||'').toLowerCase();
@@ -4136,12 +4142,11 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             // or existing gateway is temporarily unavailable.
             // without re-uploading Aadhaar or submitting the manifest a second time.
             const openManualUpiModal = () => {
-                const totalAmount = Number(booking.total_price);
-                if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-                    throw new Error('This approved booking does not have a valid package total. Please contact TourSetu support.');
-                }
-                const tokenAmount = Math.round(totalAmount * 0.15 * 100) / 100;
-                const vendorBalance = Math.round(totalAmount * 0.85 * 100) / 100;
+                const baseAmount=Number(booking.total_price);
+                if(!Number.isFinite(baseAmount)||baseAmount<=0)throw new Error('This approved booking does not have a valid vendor base price. Please contact TourSetu support.');
+                const tokenAmount=Math.round(baseAmount*.15*100)/100;
+                const totalAmount=Math.round((baseAmount+tokenAmount)*100)/100;
+                const vendorBalance=baseAmount;
                 const upiId = 'manish66884@okicici';
                 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(value);
                 const overlay = document.createElement('div');
@@ -4165,7 +4170,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                 close.addEventListener('click',()=>overlay.remove());
                 header.append(heading,close);
                 const introText = document.createElement('p');
-                introText.textContent = 'Pay the 15% TourSetu platform token now. The remaining 85% vendor balance is payable later directly to your agency.';
+                introText.textContent = 'Pay TourSetu’s 15% platform commission upfront via UPI. The agency receives its full 100% vendor base price directly from you on the tour start date.';
                 introText.style.cssText = 'color:#475569;line-height:1.5;margin:10px 0 16px;';
                 const summary = document.createElement('div');
                 summary.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;';
@@ -4177,13 +4182,13 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     card.append(caption,amount);return card;
                 };
                 summary.append(
-                    amountCard('Total package amount',totalAmount),
-                    amountCard('Fixed / Locked Platform Commission Token (15%) — due now',tokenAmount,true),
-                    amountCard('85% Vendor Balance — payable later',vendorBalance)
+                    amountCard('Vendor Base Price (100%) — payable to agency on tour start',vendorBalance),
+                    amountCard('TourSetu Platform Commission (15%) — due now',tokenAmount,true),
+                    amountCard('Customer Total (Base + Commission)',totalAmount)
                 );
                 const qrArea=document.createElement('div');
                 qrArea.style.cssText='display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;';
-                const qr=document.createElement('img');qr.alt='Booking-specific TourSetu UPI QR code with the exact 15% platform token amount';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
+                const qr=document.createElement('img');qr.alt='Booking-specific TourSetu UPI QR code with the exact 15% platform commission amount';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
                 const payDetails=document.createElement('div');payDetails.style.cssText='display:flex;flex-direction:column;gap:9px;flex:1;min-width:180px;';
                 const upiLabel=document.createElement('span');upiLabel.textContent='UPI ID';upiLabel.style.cssText='font-size:12px;color:#64748b;';
                 const upiValue=document.createElement('strong');upiValue.textContent=upiId;upiValue.style.cssText='font-size:17px;color:#123c35;overflow-wrap:anywhere;';
@@ -4219,7 +4224,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     status.textContent='UTR submitted successfully. Booking '+booking.id+' is pending admin verification.';
                     utrInput.disabled=true;submitUtr.disabled=true;submitUtr.textContent='UTR submitted';
                     overlay.remove();
-                    window.openCustomerUtrConfirmation({...booking,status:'utr_submitted'},{utr_number:utr,payment_status:'pending_verification',platform_token_amount:tokenAmount,vendor_balance_amount:vendorBalance,package_total_amount:totalAmount});
+                    window.openCustomerUtrConfirmation({...booking,status:'utr_submitted'},{utr_number:utr,payment_status:'pending_verification',vendor_base_price:baseAmount,platform_token_amount:tokenAmount,customer_total_amount:totalAmount,vendor_balance_amount:vendorBalance,package_total_amount:baseAmount});
                     return;
                     const phoneDigits=mobile.replace(/\D/g,'');
                     const customerPhone=phoneDigits.length===12&&phoneDigits.startsWith('91')?phoneDigits.slice(2):phoneDigits.slice(-10);
@@ -4247,7 +4252,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             };
             const openPaymentCheckout = async () => {
                 // All approved Customer Agency bookings use the manual UPI modal.
-                // The booking's saved total is split into 15% token and 85% vendor balance.
+                // The approved booking's saved amount is the 100% vendor base; the 15% commission is added on top.
                 if (/^\d+$/.test(String(booking.package_id || '')) && booking.agency_id) {
                     openManualUpiModal();
                     return;
@@ -5755,22 +5760,19 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         ledger.payment_status === 'confirmed' ? 'Verified' :
         ledger.payment_status === 'pending_verification' ? 'UTR Submitted' :
         ledger.payment_status === 'rejected' ? 'UTR Rejected' : 'Pending';
-    const isSplit = Boolean((ledger && ledger.package_total_amount != null) || (booking && booking.total_price != null));
-    const vendorAmount = ledger
-        ? Number(ledger.vendor_balance_amount != null ? ledger.vendor_balance_amount : (isSplit ? (booking?.total_price || ledger.customer_total_amount) * 0.85 : ledger.vendor_base_price))
-        : Number(booking?.total_price || 0) * 0.85;
-    const vendorStatus = ledger?.vendor_balance_status === 'received' ? 'Received by Operator' : 'Pending Meetup';
-    const amountLabel = isSplit ? 'Vendor Balance (85% at Pickup/Meetup)' : 'Vendor Base Amount at Pickup/Meetup';
+    const vendorAmount = Number(ledger?.vendor_balance_amount ?? ledger?.vendor_base_price ?? booking?.total_price ?? 0);
+    const vendorStatus = ledger?.vendor_balance_status === 'received' ? 'Received by Agency' : 'Pending Tour Start';
+    const amountLabel = 'Vendor Base Price (100% — payable on Tour Start)';
     const rowStyle = 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #f0e5d0;';
     const tokenRow = createAgencyDashboardElement('div', null, rowStyle);
-    tokenRow.appendChild(createAgencyDashboardElement('strong', 'Platform Token (15%)'));
+    tokenRow.appendChild(createAgencyDashboardElement('strong', 'TourSetu Commission (15% — Paid Upfront)'));
     tokenRow.appendChild(createAgencyDashboardElement('span', tokenStatus, 'font-weight:800;color:' + (tokenStatus === 'Verified' ? '#16834a' : '#9a6500') + ';'));
     panel.appendChild(tokenRow);
 
     const vendorRow = createAgencyDashboardElement('div', null, rowStyle);
     vendorRow.appendChild(createAgencyDashboardElement('strong', amountLabel));
     vendorRow.appendChild(createAgencyDashboardElement('span', vendorStatus + ' · ₹' + vendorAmount.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}),
-        'font-weight:800;color:' + (vendorStatus === 'Received by Operator' ? '#16834a' : '#9a6500') + ';'));
+        'font-weight:800;color:' + (vendorStatus === 'Received by Agency' ? '#16834a' : '#9a6500') + ';'));
     panel.appendChild(vendorRow);
 
     if (ledger?.vendor_balance_method_note) {
@@ -5787,17 +5789,17 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         note.type = 'text';
         note.maxLength = 120;
         note.placeholder = 'Optional method note (e.g. Cash or Direct UPI)';
-        note.setAttribute('aria-label', 'Optional vendor meetup payment method note');
+        note.setAttribute('aria-label', 'Optional vendor base-price settlement method note');
         note.dataset.vendorMethodNote = ledger.id;
         note.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:11px;border:1px solid #d5dbe2;border-radius:8px;font:inherit;';
         panel.appendChild(note);
-        const receive = createAgencyDashboardElement('button', 'Mark 85% Meetup Payment Received',
+        const receive = createAgencyDashboardElement('button', 'Mark 100% Vendor Base Received',
             'margin-top:10px;background:#16834a;color:white;border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;');
         receive.type = 'button';
         receive.dataset.agencyVendorReceived = ledger.id;
         panel.appendChild(receive);
     } else if (ledger?.vendor_balance_status === 'received') {
-        const wa = createAgencyDashboardElement('button', 'WhatsApp Meetup Confirmation',
+        const wa = createAgencyDashboardElement('button', 'WhatsApp Tour-Start Payment Confirmation',
             'margin-top:10px;background:#128c7e;color:white;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;');
         wa.type = 'button';
         wa.dataset.agencyVendorWa = ledger.id;
@@ -5805,7 +5807,7 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         wa.dataset.vendorBookingId = String(booking?.id || ledger.legacy_booking_id || ledger.id);
         panel.appendChild(wa);
     } else if (!ledger && booking && ['approved','confirmed','paid'].includes(String(booking.status || '').toLowerCase())) {
-        panel.appendChild(createAgencyDashboardElement('p', 'The 15% token is pending. The meetup balance can be confirmed after the UTR is verified.',
+        panel.appendChild(createAgencyDashboardElement('p', 'The 15% TourSetu commission is pending verification. The agency base-price settlement is due directly from the customer on the tour start date.',
             'margin:10px 0 0;color:#7a5a25;font-size:12px;'));
     }
     return panel;

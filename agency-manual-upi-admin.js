@@ -107,15 +107,16 @@
     const cell=(label,v)=>'<div class="booking-detail"><strong>'+esc(label)+'</strong><span>'+esc(value(v))+'</span></div>';
     rows.forEach(b=>{
       const linked=bookings.find(x=>Number(x.legacy_booking_id)===Number(b.id));
-      const total=Number(b.total_price||0);
-      const token=total*.15,vendor=total*.85;
+      const base=Number(linked?.vendor_base_price??b.total_price??0);
+      const token=Number(linked?.platform_token_amount??Math.round(base*.15*100)/100);
+      const total=Number(linked?.customer_total_amount??base+token),vendor=base;
       const tr=document.createElement('tr');
-      tr.innerHTML='<td><strong>#'+esc(b.id)+'</strong><br>'+esc(b.package_title)+'<br><small>Package ID: '+esc(b.package_id)+'</small></td><td>'+esc(b.customer_email)+'<br>'+esc(b.customer_phone)+'</td><td>'+esc(b.travel_date)+'</td><td>'+esc(b.selected_vehicles)+'</td><td><strong>'+money(total)+'</strong><br><small>15% token: '+money(token)+'<br>85% vendor: '+money(vendor)+'</small></td><td>'+esc(b.status)+'</td><td>'+esc(b.created_at?new Date(b.created_at).toLocaleString('en-IN'):'—')+'</td><td><details><summary>View all fields</summary><div class="booking-details-grid">'+
+      tr.innerHTML='<td><strong>#'+esc(b.id)+'</strong><br>'+esc(b.package_title)+'<br><small>Package ID: '+esc(b.package_id)+'</small></td><td>'+esc(b.customer_email)+'<br>'+esc(b.customer_phone)+'</td><td>'+esc(b.travel_date)+'</td><td>'+esc(b.selected_vehicles)+'</td><td><strong>'+money(total)+'</strong><br><small>15% commission: '+money(token)+'<br>100% vendor base: '+money(vendor)+'</small></td><td>'+esc(b.status)+'</td><td>'+esc(b.created_at?new Date(b.created_at).toLocaleString('en-IN'):'—')+'</td><td><details><summary>View all fields</summary><div class="booking-details-grid">'+
         cell('Booking ID',b.id)+cell('Package ID',b.package_id)+cell('Package title',b.package_title)+cell('Created at',b.created_at)+
         cell('Customer email',b.customer_email)+cell('Customer phone',b.customer_phone)+cell('Customer address',b.customer_address)+cell('Travel date',b.travel_date)+
-        cell('Selected vehicles',b.selected_vehicles)+cell('Total price',money(total))+cell('15% token portion',money(token))+cell('85% vendor portion',money(vendor))+
+        cell('Selected vehicles',b.selected_vehicles)+cell('Vendor base price (100%)',money(vendor))+cell('TourSetu commission (15%)',money(token))+cell('Customer total',money(total))+
         cell('Status',b.status)+cell('Agency ID',b.agency_id)+cell('Agency contact',b.agency_contact)+
-        cell('UTR / payment reference',linked?.utr_number)+cell('Platform token status',linked?.payment_status||'pending')+cell('Vendor balance amount',money(linked?.vendor_balance_amount ?? (linked?.legacy_booking_id ? vendor : (linked?.vendor_base_price ?? vendor))))+cell('85% meetup settlement',linked?.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+cell('Settlement method note',linked?.vendor_balance_method_note)+cell('Settlement received at',linked?.vendor_balance_received_at ? new Date(linked.vendor_balance_received_at).toLocaleString('en-IN') : null)+
+        cell('UTR / payment reference',linked?.utr_number)+cell('Platform token status',linked?.payment_status||'pending')+cell('Vendor balance amount',money(linked?.vendor_balance_amount ?? (linked?.legacy_booking_id ? vendor : (linked?.vendor_base_price ?? vendor))))+cell('100% vendor base settlement',linked?.vendor_balance_status==='received'?'Received by Agency':'Pending Tour Start')+cell('Settlement method note',linked?.vendor_balance_method_note)+cell('Settlement received at',linked?.vendor_balance_received_at ? new Date(linked.vendor_balance_received_at).toLocaleString('en-IN') : null)+
         '</div></details></td>';
       body.append(tr);
     });
@@ -181,10 +182,10 @@
     const passengerLine=adults!==null&&adults!==undefined
       ? 'Adults: '+adults+' | Kids: '+(kids??0)+' | Total: '+(total??(Number(adults)+Number(kids||0)))
       : 'Total guests/passengers: '+(total??'Not recorded')+' (adult/kid split not recorded)';
-    const legacySplit=Boolean(b.legacy_booking_id);
-    const packageTotal=Number(legacySplit?(b.package_total_amount??legacy?.total_price??b.customer_total_amount):(b.customer_total_amount??b.package_total_amount??legacy?.total_price??0));
-    const token=Number(b.platform_token_amount??(legacySplit?packageTotal*.15:Number(b.vendor_base_price||0)*.15));
-    const vendorBalance=Number(legacySplit?(b.vendor_balance_amount??packageTotal*.85):(b.vendor_balance_amount??b.vendor_base_price??0));
+    const base=Number(b.vendor_base_price??legacy?.total_price??pkg?.agency_base_price??0);
+    const token=Number(b.platform_token_amount??Math.round(base*.15*100)/100);
+    const packageTotal=Number(b.customer_total_amount??base+token);
+    const vendorBalance=Number(b.vendor_balance_amount??base);
     const tokenStatus=['confirmed','verified','paid'].includes(String(b.payment_status||'').toLowerCase())?'Paid / verified to TourSetu':String(b.payment_status||'Status not recorded');
     const vehicleText=vehicleSummary(b,legacy,pkg);
     return [
@@ -200,11 +201,12 @@
       'Passengers: '+passengerLine,
       'Booked vehicles:\n'+vehicleText,
       'PAYMENT DETAILS',
-      'Total package amount: '+money(packageTotal),
-      '15% Platform Token: '+money(token)+' ('+tokenStatus+')',
+      'Vendor Base Price (100%) — payable directly to agency on tour start: '+money(base),
+      'TourSetu Platform Commission (15%) — paid upfront: '+money(token)+' ('+tokenStatus+')',
+      'Customer Total (base + commission): '+money(packageTotal),
       'UTR: '+(b.utr_number||'Not recorded'),
-      (legacySplit?'85% Vendor Balance':'Vendor base balance')+' to collect directly from customer at pickup / meetup: '+money(vendorBalance),
-      'Please coordinate pickup and collect the vendor balance directly from the customer. TourSetu platform token is handled separately.'
+      '100% Vendor Base Price to collect directly from customer on tour start date: '+money(vendorBalance),
+      'Please coordinate the tour and collect the full vendor base price directly from the customer on the tour start date. TourSetu commission is paid separately upfront.'
     ].join('\n');
   }
   const vendorPhoneFor = (b) => {
@@ -231,9 +233,9 @@
         : b.payment_status==='confirmed'
           ? '<button class="secondary" data-wa-customer="'+b.id+'">WhatsApp customer</button>'+(vendorPhoneFor(b)?'<button class="secondary" data-wa-vendor="'+b.id+'">WhatsApp vendor</button>':'<button class="secondary" disabled title="Assigned agency WhatsApp number is missing or invalid">Vendor phone unavailable</button><small class="error">Cannot open WhatsApp: assigned agency has no valid phone number.</small>')
           : '—';
-      const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
+      const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));const expectedToken=Number(b.platform_token_amount??(Number(b.vendor_base_price||legacy?.total_price||0)*.15));
       const roundedExpectedToken=Math.round(expectedToken*100)/100;
-      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small><br><small>Vendor WhatsApp: <strong>'+esc(vendorPhoneLabelFor(b))+'</strong></small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+'<br><small>Vendor: <strong>'+esc(b.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+'</strong></small>'+(b.vendor_balance_method_note?'<br><small>'+esc(b.vendor_balance_method_note)+'</small>':'')+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small><br><small>Vendor WhatsApp: <strong>'+esc(vendorPhoneLabelFor(b))+'</strong></small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% commission: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+'<br><small>Vendor: <strong>'+esc(b.vendor_balance_status==='received'?'Received by Agency':'Pending Tour Start')+'</strong></small>'+(b.vendor_balance_method_note?'<br><small>'+esc(b.vendor_balance_method_note)+'</small>':'')+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
       $('bookings-body').append(tr);
     });
   }
@@ -261,7 +263,7 @@
       const target=customer||vendor;
       const b=bookings.find(x=>String(x.id)===String(customer?customer.dataset.waCustomer:vendor.dataset.waVendor));if(!b)return;
       if(customer){
-        const text='Hello '+b.customer_name+', your TourSetu booking for '+b.package_title+' is confirmed. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. TourSetu token received: '+money(b.platform_token_amount)+'. Vendor balance to pay directly: '+money(b.vendor_base_price)+'. Booking ID: '+b.id+'.';
+        const text='Hello '+b.customer_name+', your TourSetu booking for '+b.package_title+' is confirmed. Travel date: '+b.travel_date+'. Guests: '+b.guest_count+'. Vendor base (100%) payable directly to agency on tour start: '+money(b.vendor_base_price)+'. TourSetu commission (15%) paid upfront: '+money(b.platform_token_amount)+'. Customer total: '+money(b.customer_total_amount)+'. Booking ID: '+b.id+'.';
         wa(b.customer_phone,text);
       }else{
         const phone=vendorPhoneFor(b);
