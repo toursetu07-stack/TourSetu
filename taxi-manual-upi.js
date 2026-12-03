@@ -12,7 +12,7 @@
   return ['TourSetu Independent Taxi UTR submitted / payment update','Request ID: '+r.id,'Customer: '+(t.customer_name||'Customer'),'Pickup: '+(t.pickup||'—'),'Drop: '+(t.drop||'—'),'Travel date: '+(t.travel_date||'—'),'Vehicle: '+(t.vehicle_type||'Taxi')+' '+(t.vehicle_model||''),'Driver: '+(t.driver_name||'Driver'),'Driver Base (100%, payable directly at pickup): '+money(r.driver_base_amount),'TourSetu Commission (15%, paid upfront): '+money(r.platform_commission_amount),'Customer Total: '+money(r.customer_total_amount),'UTR: '+(r.utr_number||'Not submitted'),'UTR status: '+(r.utr_status||'not_submitted')].join('\n');
  }
  function notifyButton(r){
-  const b=document.createElement('a');b.href='https://wa.me/?text='+encodeURIComponent(notifyAdminText(r));b.target='_blank';b.rel='noopener noreferrer';b.textContent='Notify Admin on WhatsApp';b.style.cssText='display:inline-block;padding:10px 13px;border-radius:9px;background:#128c7e;color:#fff;font-weight:800;text-decoration:none;';return b;
+  const b=document.createElement('a');b.href='https://wa.me/919286166994?text='+encodeURIComponent(notifyAdminText(r));b.target='_blank';b.rel='noopener noreferrer';b.textContent='Notify Admin on WhatsApp';b.style.cssText='display:inline-block;padding:10px 13px;border-radius:9px;background:#128c7e;color:#fff;font-weight:800;text-decoration:none;';return b;
  }
  function openPayment(r){
   if(!db||r.payment_status==='paid'||r.utr_status==='pending_verification')return;
