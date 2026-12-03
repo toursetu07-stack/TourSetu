@@ -62,7 +62,7 @@ begin
     raise exception 'Booking not found for this agency account';
   end if;
   if v_booking.payment_status <> 'confirmed' then
-    raise exception 'The 15% platform token must be verified before confirming the vendor balance';
+    raise exception 'The 15 percent platform token must be verified before confirming the vendor balance';
   end if;
   if v_booking.vendor_balance_status <> 'pending_meetup' then
     raise exception 'Vendor meetup payment has already been marked received';
