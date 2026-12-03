@@ -129,10 +129,6 @@
     else if(kind==='hotel'){const {data,error}=await db.from('hotel_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
     else{
       const {data,error}=await db.from('driver_profiles').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id).select('user_id').maybeSingle();result={data,error:error||(!data?new Error('Driver registration not found or update not authorized'):null)};
-      if(!result.error){
-        const {error}=await db.from('driver_vehicles').update({status:decision==='approved'?'active':'inactive'}).eq('driver_id',id);
-        if(error)result={error};
-      }
     }
     if(result?.error){$('registration-review-status').textContent='Could not save decision: '+result.error.message;button.disabled=false;return;}
     $('registration-review-status').textContent=kind+' registration marked '+decision+'. Public listing visibility is updated by the database approval rules.';
