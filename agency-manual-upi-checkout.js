@@ -69,14 +69,14 @@
   function pkgAgencyMismatch(data){
     return !data.agency_id || String(data.agency_id)!==String(bookingAgencyId);
   }
-  function showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr){
+  function showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr,baseAmount,customerTotal){
     const message=[
       'TourSetu booking / UTR submitted',
       'Booking ID: '+bookingId,
       'Package: '+(pkg?.title||pkg?.destination||'Agency package'),
       'Customer: '+customerName,
       'Phone: '+customerPhone,
-      'Vendor Base Price (100%): '+money(vendorBalance),
+      'Vendor Base Price (100%): '+money(baseAmount),
       'TourSetu Platform Commission (15%): '+money(token),
       'Customer Total: '+money(customerTotal),
       '12-digit UTR: '+utr
@@ -103,7 +103,7 @@
     const bookingId=legacyBookingId||result.data;
     status('UTR submitted successfully. Booking '+bookingId+' is pending manual verification. Use the WhatsApp button below to notify the admin.');
     button.disabled=true;$('utr').disabled=true;
-    showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr);
+    showWhatsAppConfirmation(bookingId,customerName,customerPhone,utr,packageAmount,customerTotal);
   }
   init().catch(e=>{console.error(e);status(e.message||'Checkout could not load.',true);});
 })();

@@ -3795,7 +3795,7 @@ if (selectedType === 'hotel') {
         let friendlyStatus=status.toUpperCase();
         if(friendlyStatus==='APPROVED')friendlyStatus='CONFIRMED (PENDING PAYMENT)';
         if(hasSubmittedUtr&&!['confirmed','verified','paid'].includes(utrState)&&!paid)friendlyStatus='UTR SUBMITTED — WAITING FOR ADMIN VERIFICATION';
-        else if(hasSubmittedUtr&&!paid)friendlyStatus='15% TOKEN SUBMITTED — ADMIN VERIFICATION';
+        else if(hasSubmittedUtr&&!paid)friendlyStatus='15% COMMISSION SUBMITTED — ADMIN VERIFICATION';
 
         const card=document.createElement('div');
         card.className='card';
@@ -3863,7 +3863,7 @@ if (selectedType === 'hotel') {
                 appendAgencyText(statusPanel,'small','Your 12-digit UTR has been received. Please wait for admin verification.','color:#7c5b2e;line-height:1.5;');
             }else if(status==='pending' && !approved){
                 appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% token payment.','color:#7c5b2e;line-height:1.5;');
+                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% commission payment.','color:#7c5b2e;line-height:1.5;');
             }else{
                 appendAgencyText(statusPanel,'p','🔒 Contact Details Locked','margin:0;color:#636e72;font-size:13px;');
                 appendAgencyText(statusPanel,'small','Available only after payment is confirmed');
@@ -3977,7 +3977,7 @@ window.openCustomerUtrConfirmation = function(booking, ledger) {
     const dialog=document.createElement('section');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
     dialog.style.cssText='width:min(560px,100%);background:#fff;border-radius:18px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);';
     const heading=document.createElement('h2');heading.textContent=verified?'✅ UTR Verified':'✅ UTR Submitted';heading.style.cssText='margin:0 0 8px;color:#123c35;';
-    const intro=document.createElement('p');intro.textContent=verified?'Your 15% Platform Token has been verified. Your passenger manifest is already saved.':'Your 12-digit UTR is submitted and awaiting admin verification. Your passenger manifest is already saved.';intro.style.cssText='color:#475569;line-height:1.55;margin:0 0 16px;';
+    const intro=document.createElement('p');intro.textContent=verified?'Your 15% TourSetu commission has been verified. Your passenger manifest is already saved.':'Your 12-digit UTR is submitted and awaiting admin verification. Your passenger manifest is already saved.';intro.style.cssText='color:#475569;line-height:1.55;margin:0 0 16px;';
     const details=document.createElement('div');details.style.cssText='padding:14px;background:#f1f5f9;border-radius:12px;display:grid;gap:9px;margin-bottom:14px;';
     const row=(label,value)=>{const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;';const l=document.createElement('span');l.textContent=label;l.style.color='#64748b';const v=document.createElement('strong');v.textContent=value;line.append(l,v);details.appendChild(line);};
     row('Booking ID',String(booking?.id||''));row('Submitted 12-digit UTR',utr||'Not available');row('Vendor Base Price (100%)',money(base));row('TourSetu Commission (15%)',money(commission));row('Customer Total',money(total));row('Verification Status',verified?'Verified':'Pending admin verification');
@@ -5760,22 +5760,19 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         ledger.payment_status === 'confirmed' ? 'Verified' :
         ledger.payment_status === 'pending_verification' ? 'UTR Submitted' :
         ledger.payment_status === 'rejected' ? 'UTR Rejected' : 'Pending';
-    const isSplit = Boolean((ledger && ledger.package_total_amount != null) || (booking && booking.total_price != null));
-    const vendorAmount = ledger
-        ? Number(ledger.vendor_balance_amount != null ? ledger.vendor_balance_amount : (isSplit ? (booking?.total_price || ledger.customer_total_amount) * 0.85 : ledger.vendor_base_price))
-        : Number(booking?.total_price || 0) * 0.85;
-    const vendorStatus = ledger?.vendor_balance_status === 'received' ? 'Received by Operator' : 'Pending Meetup';
-    const amountLabel = isSplit ? 'Vendor Balance (85% at Pickup/Meetup)' : 'Vendor Base Amount at Pickup/Meetup';
+    const vendorAmount = Number(ledger?.vendor_balance_amount ?? ledger?.vendor_base_price ?? booking?.total_price ?? 0);
+    const vendorStatus = ledger?.vendor_balance_status === 'received' ? 'Received by Agency' : 'Pending Tour Start';
+    const amountLabel = 'Vendor Base Price (100% — payable on Tour Start)';
     const rowStyle = 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #f0e5d0;';
     const tokenRow = createAgencyDashboardElement('div', null, rowStyle);
-    tokenRow.appendChild(createAgencyDashboardElement('strong', 'Platform Token (15%)'));
+    tokenRow.appendChild(createAgencyDashboardElement('strong', 'TourSetu Commission (15% — Paid Upfront)'));
     tokenRow.appendChild(createAgencyDashboardElement('span', tokenStatus, 'font-weight:800;color:' + (tokenStatus === 'Verified' ? '#16834a' : '#9a6500') + ';'));
     panel.appendChild(tokenRow);
 
     const vendorRow = createAgencyDashboardElement('div', null, rowStyle);
     vendorRow.appendChild(createAgencyDashboardElement('strong', amountLabel));
     vendorRow.appendChild(createAgencyDashboardElement('span', vendorStatus + ' · ₹' + vendorAmount.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}),
-        'font-weight:800;color:' + (vendorStatus === 'Received by Operator' ? '#16834a' : '#9a6500') + ';'));
+        'font-weight:800;color:' + (vendorStatus === 'Received by Agency' ? '#16834a' : '#9a6500') + ';'));
     panel.appendChild(vendorRow);
 
     if (ledger?.vendor_balance_method_note) {
@@ -5792,17 +5789,17 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         note.type = 'text';
         note.maxLength = 120;
         note.placeholder = 'Optional method note (e.g. Cash or Direct UPI)';
-        note.setAttribute('aria-label', 'Optional vendor meetup payment method note');
+        note.setAttribute('aria-label', 'Optional vendor base-price settlement method note');
         note.dataset.vendorMethodNote = ledger.id;
         note.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:11px;border:1px solid #d5dbe2;border-radius:8px;font:inherit;';
         panel.appendChild(note);
-        const receive = createAgencyDashboardElement('button', 'Mark 85% Meetup Payment Received',
+        const receive = createAgencyDashboardElement('button', 'Mark 100% Vendor Base Received',
             'margin-top:10px;background:#16834a;color:white;border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;');
         receive.type = 'button';
         receive.dataset.agencyVendorReceived = ledger.id;
         panel.appendChild(receive);
     } else if (ledger?.vendor_balance_status === 'received') {
-        const wa = createAgencyDashboardElement('button', 'WhatsApp Meetup Confirmation',
+        const wa = createAgencyDashboardElement('button', 'WhatsApp Tour-Start Payment Confirmation',
             'margin-top:10px;background:#128c7e;color:white;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;');
         wa.type = 'button';
         wa.dataset.agencyVendorWa = ledger.id;
@@ -5810,7 +5807,7 @@ function createAgencyVendorSettlementPanel(booking, ledger) {
         wa.dataset.vendorBookingId = String(booking?.id || ledger.legacy_booking_id || ledger.id);
         panel.appendChild(wa);
     } else if (!ledger && booking && ['approved','confirmed','paid'].includes(String(booking.status || '').toLowerCase())) {
-        panel.appendChild(createAgencyDashboardElement('p', 'The 15% token is pending. The meetup balance can be confirmed after the UTR is verified.',
+        panel.appendChild(createAgencyDashboardElement('p', 'The 15% TourSetu commission is pending verification. The agency base-price settlement is due directly from the customer on the tour start date.',
             'margin:10px 0 0;color:#7a5a25;font-size:12px;'));
     }
     return panel;
