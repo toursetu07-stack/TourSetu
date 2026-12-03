@@ -192,30 +192,30 @@ async function loadRequests(uid){
  $('requests').replaceChildren();
  if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No customer taxi requests yet. New requests will appear here.';$('requests').append(empty);}
  rows.forEach(r=>{
-   const t=r.trip_details||{};const d=document.createElement('div');d.className='driver-row';d.style.alignItems='flex-start';
+   const t=r.trip_details||{},d=document.createElement('div');d.className='driver-row';d.style.alignItems='flex-start';
    const info=document.createElement('div');info.style.flex='1';
    const heading=document.createElement('strong');heading.textContent='Taxi request · '+String(r.status||'pending').toUpperCase();
    const details=document.createElement('div');details.className='muted';
    const contact=contactByRequest.get(r.id)||{};
-   details.textContent='Pickup: '+(t.pickup||'—')+' · Drop: '+(t.drop||'—')+' · Scheduled pickup: '+(t.travel_date||'—')+(t.pickup_time?' at '+t.pickup_time:'')+' · '+(r.driver_base_amount?'Confirmed base: ₹'+Number(r.driver_base_amount).toLocaleString('en-IN')+' · 15% commission: ₹'+Number(r.platform_commission_amount||0).toLocaleString('en-IN')+' · Customer total: ₹'+Number(r.customer_total_amount||0).toLocaleString('en-IN'):(Number(t.fixed_package_price||0)>0?'Listed base: ₹'+Number(t.fixed_package_price).toLocaleString('en-IN')+' · awaiting your fare confirmation':'Driver rate: ₹'+Number(t.price_per_km||0).toLocaleString('en-IN')+'/km · final base fare pending confirmation'))+' · Customer: '+(t.customer_name||'Customer')+' · '+(contact.is_shared&&contact.customer_phone?'Customer Contact: '+contact.customer_phone:'Customer contact: locked until verified payment');
+   const listedBase=Number(t.fixed_package_price||t.fare_estimate||t.price_per_km||0);
+   const base=Number(r.driver_base_amount||listedBase),commission=Number(r.platform_commission_amount||Math.round(base*.15*100)/100),total=Number(r.customer_total_amount||Math.round((base+commission)*100)/100);
+   const destination=t.tour_destination||t.destination||t.drop||'—';
+   const priceText=base>0?'Driver Base (100%): ₹'+base.toLocaleString('en-IN')+' · TourSetu 15%: ₹'+commission.toLocaleString('en-IN')+' · Customer Total: ₹'+total.toLocaleString('en-IN'):'Listed trip price unavailable — please contact support';
+   details.textContent='Route: '+(t.pickup||'—')+' → '+destination+' · Drop: '+(t.drop||'—')+' · Destination: '+destination+' · Vehicle: '+(t.vehicle_type||'Taxi')+' '+(t.vehicle_model||'')+' · Scheduled: '+(t.travel_date||'—')+(t.pickup_time?' at '+t.pickup_time:'')+' · '+priceText+' · Customer: '+(t.customer_name||'Customer')+' · '+(contact.is_shared&&contact.customer_phone?'Customer WhatsApp: '+contact.customer_phone:'Customer WhatsApp: masked until UTR verified as paid');
    info.append(heading,details);d.append(info);
    if(r.status==='pending'||(r.status==='approved'&&!r.driver_base_amount)){const actions=document.createElement('div');actions.className='driver-actions';actions.style.cssText='display:grid;gap:8px;min-width:min(220px,100%);';
-     const phoneLabel=document.createElement('label');phoneLabel.className='muted';phoneLabel.textContent='Your WhatsApp Contact Number (shared after verified payment)';phoneLabel.style.cssText='display:grid;gap:5px;font-size:12px;';
+     const phoneLabel=document.createElement('label');phoneLabel.className='muted';phoneLabel.textContent='Your WhatsApp Contact Number (shared only after verified payment)';phoneLabel.style.cssText='display:grid;gap:5px;font-size:12px;';
      const phoneInput=document.createElement('input');phoneInput.type='tel';phoneInput.inputMode='tel';phoneInput.maxLength=20;phoneInput.autocomplete='tel';phoneInput.placeholder='Enter driver WhatsApp number';phoneInput.value=String(currentDriverProfile?.phone||'');phoneInput.required=true;phoneInput.style.cssText='width:100%;box-sizing:border-box;min-height:42px;padding:9px 11px;border:1px solid #d8e1e8;border-radius:9px;font:inherit;';phoneLabel.append(phoneInput);actions.append(phoneLabel);
-     const fareLabel=document.createElement('label');fareLabel.className='muted';fareLabel.textContent='Confirm final trip base fare (100% payable directly to you at pickup)';fareLabel.style.cssText='display:grid;gap:5px;font-size:12px;';
-     const fareInput=document.createElement('input');fareInput.type='number';fareInput.min='1';fareInput.step='0.01';fareInput.required=true;fareInput.placeholder='Final base fare in ₹';fareInput.value=Number(t.fixed_package_price||0)>0?String(t.fixed_package_price):'';fareInput.style.cssText='width:100%;box-sizing:border-box;min-height:42px;padding:9px 11px;border:1px solid #d8e1e8;border-radius:9px;font:inherit;';fareLabel.append(fareInput);actions.append(fareLabel);
-     const approve=document.createElement('button');approve.className='btn';approve.textContent='Confirm Fare & Approve';approve.addEventListener('click',()=>{if(!/^[+0-9()\\s-]{7,20}$/.test(phoneInput.value.trim())||phoneInput.value.replace(/\\D/g,'').length<7){alert('Enter a valid driver WhatsApp number.');phoneInput.focus();return;}const base=Number(fareInput.value);if(!Number.isFinite(base)||base<=0){alert('Enter the final trip base fare before confirming.');fareInput.focus();return;}void decide(r.id,'approved',phoneInput.value.trim(),base);});
+     const approve=document.createElement('button');approve.className='btn';approve.textContent='Approve Request';approve.addEventListener('click',()=>{if(!/^[+0-9()\\s-]{7,20}$/.test(phoneInput.value.trim())||phoneInput.value.replace(/\\D/g,'').length<7){alert('Enter a valid driver WhatsApp number.');phoneInput.focus();return;}void decide(r.id,'approved',phoneInput.value.trim());});
      actions.append(approve);if(r.status==='pending'){const deny=document.createElement('button');deny.className='btn light';deny.textContent='Deny';deny.addEventListener('click',()=>void decide(r.id,'denied',''));actions.append(deny);}d.append(actions);
    }
    $('requests').append(d);
  });
 }
-async function decide(id,status,driverPhone,baseFare){
- const result=status==='approved'
-  ?await db.rpc('confirm_driver_service_request_fare',{p_request_id:id,p_base_amount:baseFare,p_driver_phone:driverPhone||null})
-  :await db.rpc('respond_to_driver_service_request',{p_request_id:id,p_status:status,p_driver_phone:null});
+async function decide(id,status,driverPhone){
+ const result=await db.rpc('respond_to_driver_service_request',{p_request_id:id,p_status:status,p_driver_phone:driverPhone||null});
  if(result.error){alert(result.error.message);return;}
- if(status==='approved')alert('Fare confirmed. TourSetu commission is 15% on top; the customer must pay that commission by UPI before your contact is revealed.');
+ if(status==='approved')alert('Request approved. The listed trip price is your 100% base payable directly at pickup; the customer pays TourSetu 15% upfront by UPI.');
  const {data}=await db.auth.getUser();await loadRequests(data.user.id);
 }
 function subscribeDriverRequests(uid){
