@@ -23,7 +23,7 @@
     const raw=String(path);
     if(/^https?:\/\//i.test(raw))return raw;
     const clean=raw.replace(/^\/+/,'').replace(new RegExp('^'+bucket+'/'),'');
-    const {data,error}=await db.storage.from(bucket).createSignedUrl(clean,3600);
+    if(['hotel-images','hotel-media','driver-vehicle-photos'].includes(bucket)){const {data}=db.storage.from(bucket).getPublicUrl(clean);return data?.publicUrl||null;}\n    const {data,error}=await db.storage.from(bucket).createSignedUrl(clean,3600);
     if(error){console.warn('Could not sign admin document URL',bucket,error.message);return null;}
     return data?.signedUrl||null;
   }
