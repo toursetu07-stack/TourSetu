@@ -4189,6 +4189,9 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     if(result.error){status.textContent=result.error.message||'Unable to submit UTR. Please retry.';submitUtr.disabled=false;submitUtr.textContent='Submit 12-digit UTR';return;}
                     status.textContent='UTR submitted successfully. Booking '+booking.id+' is pending admin verification.';
                     utrInput.disabled=true;submitUtr.disabled=true;submitUtr.textContent='UTR submitted';
+                    overlay.remove();
+                    window.openCustomerUtrConfirmation({...booking,status:'utr_submitted'},{utr_number:utr,payment_status:'pending_verification',platform_token_amount:tokenAmount,vendor_balance_amount:vendorBalance,package_total_amount:totalAmount});
+                    return;
                     const phoneDigits=mobile.replace(/\D/g,'');
                     const customerPhone=phoneDigits.length===12&&phoneDigits.startsWith('91')?phoneDigits.slice(2):phoneDigits.slice(-10);
                     const message=[
