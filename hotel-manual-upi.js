@@ -41,9 +41,10 @@
   }
 
   function appendPriceBreakdown(parent,base,commission,total,label){
-    if(!parent||parent.querySelector('[data-hotel-price-split]'))return;
-    const box=document.createElement('div');
-    box.dataset.hotelPriceSplit='true';
+    if(!parent)return;
+    let box=parent.querySelector('[data-hotel-price-split]');
+    if(!box){box=document.createElement('div');box.dataset.hotelPriceSplit='true';}
+    box.replaceChildren();
     box.style.cssText='display:grid;gap:5px;margin-top:10px;padding:11px 13px;background:#f5f8f4;border:1px solid #e1e9df;border-radius:10px;font-size:12px;color:#334155;';
     const row=(name,value,strong=false)=>{
       const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:10px;'+(strong?'font-weight:900;color:#166534;border-top:1px solid #d9e4d6;padding-top:6px;margin-top:3px;':'');
@@ -67,7 +68,7 @@
         if(!item)return;
         const base=round(Number(item.price_per_night||item.price||0));
         const commission=round(base*.15),total=round(base+commission);
-        const priceEl=card.querySelector('.marketplace-card-content span');
+        const priceEl=card.querySelector('.marketplace-card-content > div:first-child > span:nth-child(2)');
         if(priceEl){priceEl.replaceChildren(document.createTextNode(money(base)+' base/night'));}
         appendPriceBreakdown(card.querySelector('.marketplace-card-content'),base,commission,total,'Hotel Base / night');
       });
