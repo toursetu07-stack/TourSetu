@@ -23,7 +23,8 @@
     const raw=String(path);
     if(/^https?:\/\//i.test(raw))return raw;
     const clean=raw.replace(/^\/+/,'').replace(new RegExp('^'+bucket+'/'),'');
-    if(['hotel-images','hotel-media','driver-vehicle-photos'].includes(bucket)){const {data}=db.storage.from(bucket).getPublicUrl(clean);return data?.publicUrl||null;}\n    const {data,error}=await db.storage.from(bucket).createSignedUrl(clean,3600);
+    if(['hotel-images','hotel-media','driver-vehicle-photos'].includes(bucket)){const {data}=db.storage.from(bucket).getPublicUrl(clean);return data?.publicUrl||null;}
+    const {data,error}=await db.storage.from(bucket).createSignedUrl(clean,3600);
     if(error){console.warn('Could not sign admin document URL',bucket,error.message);return null;}
     return data?.signedUrl||null;
   }
@@ -122,7 +123,9 @@
     if(!window.confirm((decision==='approved'?'Approve and unhide':'Deny and keep hidden')+' this '+kind+' registration?'))return;
     button.disabled=true;
     let result;
-    const {data:authData,error:authError}=await db.auth.getUser();\n    if(authError||!authData?.user?.id){$('registration-review-status').textContent='Admin session expired. Sign in again.';button.disabled=false;return;}\n    if(kind==='agency'){const {data,error}=await db.from('agency_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
+    const {data:authData,error:authError}=await db.auth.getUser();
+    if(authError||!authData?.user?.id){$('registration-review-status').textContent='Admin session expired. Sign in again.';button.disabled=false;return;}
+    if(kind==='agency'){const {data,error}=await db.from('agency_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
     else if(kind==='hotel'){const {data,error}=await db.from('hotel_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
     else{
       const {data,error}=await db.from('driver_profiles').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id).select('user_id').maybeSingle();result={data,error:error||(!data?new Error('Driver registration not found or update not authorized'):null)};
