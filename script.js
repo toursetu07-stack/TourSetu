@@ -15682,7 +15682,8 @@ function openTaxiBookingForm(vehicle){
     const vehicleMeta=document.createElement('div');vehicleMeta.textContent=(vehicle.driver_name||'Independent driver')+' · Starting from '+(vehicle.starting_location||'Location not specified')+' · '+Number(vehicle.seating_capacity||0)+' seats';vehicleMeta.style.cssText='font-size:13px;color:#526575;';
     const fixedPackagePrice=Number(vehicle.fixed_package_price||0),perKmRate=Number(vehicle.price_per_km||0);
     const rate=document.createElement('div');rate.style.cssText='font-size:14px;font-weight:800;color:#126b50;';
-    const listedTripPrice=fixedPackagePrice>0?fixedPackagePrice:perKmRate;\n    rate.textContent=listedTripPrice>0?'Listed taxi trip price: ₹'+listedTripPrice.toLocaleString('en-IN'):'Pricing unavailable — choose another taxi';
+    const listedTripPrice=fixedPackagePrice>0?fixedPackagePrice:perKmRate;
+    rate.textContent=listedTripPrice>0?'Listed taxi trip price: ₹'+listedTripPrice.toLocaleString('en-IN'):'Pricing unavailable — choose another taxi';
     summary.append(vehicleTitle,vehicleMeta,rate);
     const divider=()=>{const el=document.createElement('div');el.style.cssText='height:1px;background:#e9eef2;margin:1px 0;';return el;};
     const sectionTitle=document.createElement('div');sectionTitle.textContent='Journey details';sectionTitle.style.cssText='font-size:14px;font-weight:850;color:#263b4a;';
