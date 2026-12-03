@@ -68,8 +68,10 @@
    else{split.textContent='Per-km rate: '+money(t.price_per_km)+'/km\nCommission: pending driver fare confirmation. No route distance has been set.';}
    const contactLine=document.createElement('p');contactLine.style.cssText='margin:0;font-weight:800;color:#92400e;';contactLine.textContent=contact.is_shared&&contact.driver_phone?'Driver WhatsApp: '+contact.driver_phone:'Driver contact: Locked until commission UTR is verified.';
    card.append(h,badge,route,split,contactLine);
-   if(status==='approved'&&r.payment_status!=='paid'){
+   if(status==='approved'&&Number(r.driver_base_amount)>0&&Number(r.platform_commission_amount)>0&&r.payment_status!=='paid'){
     const payment=document.createElement('button');payment.type='button';payment.textContent=r.utr_status==='pending_verification'?'UTR submitted — awaiting admin verification':'PROCEED TO PAYMENT ('+money(r.platform_commission_amount)+')';payment.disabled=r.utr_status==='pending_verification';payment.style.cssText='padding:12px;border:0;border-radius:9px;background:#087f5b;color:white;font-weight:900;';payment.addEventListener('click',()=>openPayment(r));card.append(payment);
+   }else if(status==='approved'&&!Number(r.driver_base_amount)){
+    const pendingFare=document.createElement('p');pendingFare.textContent='Waiting for the driver to confirm the final trip base fare and WhatsApp contact before payment can begin.';pendingFare.style.cssText='margin:0;color:#92400e;font-weight:800;';card.append(pendingFare);
    }
    if(r.payment_status==='paid'){
     const reminder=document.createElement('p');reminder.textContent='Pickup payment reminder: pay 100% confirmed driver base '+money(r.driver_base_amount)+' directly to the driver at pickup / trip start. TourSetu commission is paid separately.';reminder.style.cssText='color:#067647;font-weight:800;line-height:1.6;';
