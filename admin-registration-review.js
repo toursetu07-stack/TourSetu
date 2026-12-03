@@ -122,10 +122,10 @@
     if(!window.confirm((decision==='approved'?'Approve and unhide':'Deny and keep hidden')+' this '+kind+' registration?'))return;
     button.disabled=true;
     let result;
-    if(kind==='agency')result=await db.from('agency_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:(await db.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
-    else if(kind==='hotel')result=await db.from('hotel_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:(await db.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
+    const {data:authData,error:authError}=await db.auth.getUser();\n    if(authError||!authData?.user?.id){$('registration-review-status').textContent='Admin session expired. Sign in again.';button.disabled=false;return;}\n    if(kind==='agency'){const {data,error}=await db.from('agency_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
+    else if(kind==='hotel'){const {data,error}=await db.from('hotel_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
     else{
-      result=await db.from('driver_profiles').update({status:decision,denial_reason:note||null,reviewed_by:(await db.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id);
+      const {data,error}=await db.from('driver_profiles').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id).select('user_id').maybeSingle();result={data,error:error||(!data?new Error('Driver registration not found or update not authorized'):null)};
       if(!result.error){
         const {error}=await db.from('driver_vehicles').update({status:decision==='approved'?'active':'inactive'}).eq('driver_id',id);
         if(error)result={error};
