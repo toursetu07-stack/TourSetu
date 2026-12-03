@@ -3771,11 +3771,15 @@ if (selectedType === 'hotel') {
         return node;
     };
 
-    const renderAgencyBookingCard=(booking)=>{
+    const renderAgencyBookingCard=(booking, ledger=null)=>{
         const b=booking||{};
         const status=String(b.status||'pending').toLowerCase();
         const approved=status==='approved'||status==='confirmed';
         const paid=status==='paid';
+        const utrState=String(ledger?.payment_status||'').toLowerCase();
+        const hasSubmittedUtr=['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
+        const vendorBalanceAmount=Number(ledger?.vendor_balance_amount ?? (Number(b.total_price||0)*0.85));
+        const moneyInr=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(value||0));
         const cancelled=status==='cancelled';
         const denied=status==='denied'||status==='rejected';
         const statusColor=paid?'#2ecc71':approved?'#3498db':denied?'#ff7675':cancelled?'#636e72':'#ff9f43';
@@ -3860,6 +3864,15 @@ if (selectedType === 'hotel') {
                 statusPanel.appendChild(paymentButton);
             }
         }
+        if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
+            const balanceNotice=document.createElement('div');
+            balanceNotice.setAttribute('role','status');
+            balanceNotice.style.cssText='margin-top:14px;padding:15px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;font-size:14px;line-height:1.55;';
+            const balanceHeading=document.createElement('strong');balanceHeading.textContent='✅ 15% Platform Token submitted';balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
+            const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+moneyInr(vendorBalanceAmount)+' pay kar dein.';balanceText.style.cssText='display:block;font-weight:700;';
+            balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
+        }
+
         card.appendChild(statusPanel);
         return card;
     };
@@ -3885,7 +3898,16 @@ if (selectedType === 'hotel') {
     }
 
     container.replaceChildren();
-    data.forEach(booking=>container.appendChild(renderAgencyBookingCard(booking)));
+    const bookingIds=data.map(booking=>Number(booking.id)).filter(Number.isFinite);
+    let ledgersByBookingId={};
+    if(bookingIds.length){
+        const {data:paymentLedgers,error:ledgerError}=await client.from('agency_package_bookings')
+            .select('id,legacy_booking_id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
+            .eq('customer_id',user.id).in('legacy_booking_id',bookingIds);
+        if(ledgerError){console.error('Customer UTR ledger lookup failed:',ledgerError);}
+        else{ledgersByBookingId=Object.fromEntries((paymentLedgers||[]).map(ledger=>[String(ledger.legacy_booking_id),ledger]));}
+    }
+    data.forEach(booking=>container.appendChild(renderAgencyBookingCard(booking,ledgersByBookingId[String(booking.id)]||null)));
 
     if(!container.dataset.agencyRequestDelegation){
         container.dataset.agencyRequestDelegation='1';
