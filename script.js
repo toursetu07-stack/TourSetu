@@ -9266,7 +9266,9 @@ window.renderAgencyBookings = function(bookings) {
 window.loadAgencyVendorSettlementBookings = async function(client, agencyId) {
     const main = document.getElementById('main-content');
     if (!main) return;
+    document.getElementById('agency-vendor-settlement-section')?.remove();
     const section = document.createElement('section');
+    section.id = 'agency-vendor-settlement-section';
     section.style.cssText = 'margin-top:24px;padding:20px;background:#fff;border:1px solid #dce5e2;border-radius:12px;';
     const heading = document.createElement('h3');
     heading.textContent = 'Manual UPI Bookings — Vendor Meetup Balance';
