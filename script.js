@@ -3771,11 +3771,15 @@ if (selectedType === 'hotel') {
         return node;
     };
 
-    const renderAgencyBookingCard=(booking)=>{
+    const renderAgencyBookingCard=(booking, ledger=null)=>{
         const b=booking||{};
         const status=String(b.status||'pending').toLowerCase();
         const approved=status==='approved'||status==='confirmed';
         const paid=status==='paid';
+        const utrState=String(ledger?.payment_status||'').toLowerCase();
+        const hasSubmittedUtr=['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
+        const vendorBalanceAmount=Number(ledger?.vendor_balance_amount ?? (Number(b.total_price||0)*0.85));
+        const moneyInr=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(value||0));
         const cancelled=status==='cancelled';
         const denied=status==='denied'||status==='rejected';
         const statusColor=paid?'#2ecc71':approved?'#3498db':denied?'#ff7675':cancelled?'#636e72':'#ff9f43';
@@ -3855,11 +3859,20 @@ if (selectedType === 'hotel') {
                 paymentButton.type='button';
                 paymentButton.dataset.agencyRequestAction='payment';
                 paymentButton.dataset.bookingId=String(b.id||'');
-                paymentButton.textContent='PROCEED TO PAYMENT (₹'+Number(b.total_price||0).toLocaleString('en-IN')+')';
+                paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PROCEED TO PAYMENT (₹'+Number(b.total_price||0).toLocaleString('en-IN')+')';
                 paymentButton.style.cssText='margin-top:10px;background:#2ecc71;color:#fff;width:100%;padding:10px;border:0;border-radius:5px;cursor:pointer;font-weight:bold;';
                 statusPanel.appendChild(paymentButton);
             }
         }
+        if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
+            const balanceNotice=document.createElement('div');
+            balanceNotice.setAttribute('role','status');
+            balanceNotice.style.cssText='margin-top:14px;padding:15px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;font-size:14px;line-height:1.55;';
+            const balanceHeading=document.createElement('strong');balanceHeading.textContent='✅ 15% Platform Token submitted';balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
+            const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+moneyInr(vendorBalanceAmount)+' pay kar dein.';balanceText.style.cssText='display:block;font-weight:700;';
+            balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
+        }
+
         card.appendChild(statusPanel);
         return card;
     };
@@ -3885,7 +3898,16 @@ if (selectedType === 'hotel') {
     }
 
     container.replaceChildren();
-    data.forEach(booking=>container.appendChild(renderAgencyBookingCard(booking)));
+    const bookingIds=data.map(booking=>Number(booking.id)).filter(Number.isFinite);
+    let ledgersByBookingId={};
+    if(bookingIds.length){
+        const {data:paymentLedgers,error:ledgerError}=await client.from('agency_package_bookings')
+            .select('id,legacy_booking_id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
+            .eq('customer_id',user.id).in('legacy_booking_id',bookingIds);
+        if(ledgerError){console.error('Customer UTR ledger lookup failed:',ledgerError);}
+        else{ledgersByBookingId=Object.fromEntries((paymentLedgers||[]).map(ledger=>[String(ledger.legacy_booking_id),ledger]));}
+    }
+    data.forEach(booking=>container.appendChild(renderAgencyBookingCard(booking,ledgersByBookingId[String(booking.id)]||null)));
 
     if(!container.dataset.agencyRequestDelegation){
         container.dataset.agencyRequestDelegation='1';
@@ -3904,6 +3926,32 @@ if (selectedType === 'hotel') {
 };
 
 
+/* Persisted UTR confirmation: never send a submitted customer back to the manifest. */
+window.openCustomerUtrConfirmation = function(booking, ledger) {
+    const old=document.getElementById('customer-utr-confirmation-modal');if(old)old.remove();
+    const utr=String(ledger?.utr_number||'');
+    const state=String(ledger?.payment_status||'').toLowerCase();
+    const verified=['confirmed','verified','paid'].includes(state)||String(booking?.status||'').toLowerCase()==='paid';
+    const total=Number(ledger?.package_total_amount??booking?.total_price??0);
+    const balance=Number(ledger?.vendor_balance_amount??(total*.85));
+    const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
+    const overlay=document.createElement('div');overlay.id='customer-utr-confirmation-modal';
+    overlay.style.cssText='position:fixed;inset:0;z-index:100003;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;';
+    const dialog=document.createElement('section');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+    dialog.style.cssText='width:min(560px,100%);background:#fff;border-radius:18px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);';
+    const heading=document.createElement('h2');heading.textContent=verified?'✅ UTR Verified':'✅ UTR Submitted';heading.style.cssText='margin:0 0 8px;color:#123c35;';
+    const intro=document.createElement('p');intro.textContent=verified?'Your 15% Platform Token has been verified. Your passenger manifest is already saved.':'Your 12-digit UTR is submitted and awaiting admin verification. Your passenger manifest is already saved.';intro.style.cssText='color:#475569;line-height:1.55;margin:0 0 16px;';
+    const details=document.createElement('div');details.style.cssText='padding:14px;background:#f1f5f9;border-radius:12px;display:grid;gap:9px;margin-bottom:14px;';
+    const row=(label,value)=>{const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;';const l=document.createElement('span');l.textContent=label;l.style.color='#64748b';const v=document.createElement('strong');v.textContent=value;line.append(l,v);details.appendChild(line);};
+    row('Booking ID',String(booking?.id||''));row('Submitted 12-digit UTR',utr||'Not available');row('15% Platform Token',money(ledger?.platform_token_amount??total*.15));row('Verification Status',verified?'Verified':'Pending admin verification');
+    const balanceBox=document.createElement('div');balanceBox.style.cssText='padding:15px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;line-height:1.55;margin-bottom:16px;';
+    const balanceTitle=document.createElement('strong');balanceTitle.textContent='85% Vendor Balance — '+money(balance);balanceTitle.style.cssText='display:block;font-size:17px;margin-bottom:5px;';
+    const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+money(balance)+' pay kar dein.';balanceText.style.fontWeight='700';balanceBox.append(balanceTitle,balanceText);
+    const actions=document.createElement('div');actions.style.cssText='display:grid;gap:10px;';
+    const whatsapp=document.createElement('a');whatsapp.href='https://wa.me/919286166994?text='+encodeURIComponent(['TourSetu booking UTR status','Booking ID: '+booking.id,'12-digit UTR: '+(utr||'Not available'),'Status: '+(verified?'Verified':'Pending admin verification')].join('\n'));whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';whatsapp.textContent='Notify Admin on WhatsApp';whatsapp.style.cssText='display:block;text-align:center;padding:13px;background:#128c7e;color:#fff;border-radius:9px;text-decoration:none;font-weight:800;';
+    const close=document.createElement('button');close.type='button';close.textContent='Close';close.style.cssText='padding:12px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;font-weight:700;cursor:pointer;';close.addEventListener('click',()=>overlay.remove());
+    actions.append(whatsapp,close);dialog.append(heading,intro,details,balanceBox,actions);overlay.appendChild(dialog);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+};
 /* =========================================================================
    CUSTOMER PASSENGER MANIFEST — required before payment
    Aadhaar images are stored in a private bucket; never expose a public URL.
@@ -3917,6 +3965,13 @@ window.openCustomerPassengerManifest = async function(bookingId) {
         .select('id,customer_id,status,total_price,package_title,travel_date,package_id,agency_id')
         .eq('id', String(bookingId)).eq('customer_id', user.id).single();
     if (bookingError || !booking) { alert('Booking could not be verified. Please refresh and try again.'); return; }
+    // Check the customer's own persisted UTR before any manifest UI or approval gate.
+    const {data:existingLedger,error:ledgerError}=await client.from('agency_package_bookings')
+        .select('id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
+        .eq('legacy_booking_id',Number(booking.id)).eq('customer_id',user.id).maybeSingle();
+    if(ledgerError){console.error('Existing customer UTR status lookup failed:',ledgerError);alert('Payment status could not be checked safely. Please refresh and try again.');return;}
+    const paymentState=String(existingLedger?.payment_status||'').toLowerCase();
+    if(existingLedger && ['pending_verification','utr_submitted','confirmed','verified','paid'].includes(paymentState)){window.openCustomerUtrConfirmation(booking,existingLedger);return;}
     if (!['approved','confirmed'].includes(String(booking.status || '').toLowerCase())) {
         alert('Payment is available only after the agency approves your request.'); return;
     }
@@ -4132,6 +4187,9 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                     if(result.error){status.textContent=result.error.message||'Unable to submit UTR. Please retry.';submitUtr.disabled=false;submitUtr.textContent='Submit 12-digit UTR';return;}
                     status.textContent='UTR submitted successfully. Booking '+booking.id+' is pending admin verification.';
                     utrInput.disabled=true;submitUtr.disabled=true;submitUtr.textContent='UTR submitted';
+                    overlay.remove();
+                    window.openCustomerUtrConfirmation({...booking,status:'utr_submitted'},{utr_number:utr,payment_status:'pending_verification',platform_token_amount:tokenAmount,vendor_balance_amount:vendorBalance,package_total_amount:totalAmount});
+                    return;
                     const phoneDigits=mobile.replace(/\D/g,'');
                     const customerPhone=phoneDigits.length===12&&phoneDigits.startsWith('91')?phoneDigits.slice(2):phoneDigits.slice(-10);
                     const message=[
