@@ -6704,6 +6704,7 @@ window.openActionModal = function(bookingId, type, customerId, packageTitle) {
             section('🧑‍✈️ DRIVER DETAILS'),
             field('Assigned Driver Name', 'agency-driver-name', {autocomplete:'name'}),
             field('Driver Contact Number', 'agency-driver-phone', {type:'tel', placeholder:'10-digit mobile number', maxLength:16, autocomplete:'tel'}),
+            field('Vendor / Payment WhatsApp Number', 'agency-vendor-whatsapp', {type:'tel', placeholder:'10-digit Indian mobile number', maxLength:10, autocomplete:'tel'}),
             field('Driver Commercial Driving License (photo)', 'agency-driver-license-photo', {kind:'file'}),
             section('📄 PERMITS & COMMERCIAL DOCUMENTS CHECK'),
             field('Green Card / Trip Card Status (upload photo)', 'agency-trip-card-photo', {kind:'file'})
@@ -6765,11 +6766,13 @@ window.processStatusUpdate = async function(bookingId, newStatus, customerId, pa
             const driverName = value('agency-driver-name');
             const phone = value('agency-driver-phone');
             const phoneDigits = phone.replace(/\D/g, '');
+            const vendorWhatsapp = value('agency-vendor-whatsapp').replace(/\D/g, '');
             const licenseFile = document.getElementById('agency-driver-license-photo')?.files?.[0];
             const tripCardFile = document.getElementById('agency-trip-card-photo')?.files?.[0];
             const permitConfirmed = document.getElementById('agency-tourist-permit-confirmed')?.checked === true;
             if (vehicleModel.length < 2 || registration.length < 5 || driverName.length < 2) throw new Error('Please complete the vehicle model, registration number and driver name.');
             if (phoneDigits.length < 10 || phoneDigits.length > 15) throw new Error('Please enter a valid driver contact number.');
+            if (!/^[6-9]\d{9}$/.test(vendorWhatsapp)) throw new Error('Please enter a valid 10-digit Indian Vendor / Payment WhatsApp Number.');
             if (!permitConfirmed) throw new Error('Please confirm the applicable All India / State Tourist Permit.');
             for (const [file, label] of [[licenseFile, 'Driver Commercial Driving License photo'], [tripCardFile, 'Green Card / Trip Card photo']]) {
                 const issue = await validateUploadedFile(file, label, ALLOWED_IMAGE_TYPES, IMAGE_MAX_FILE_BYTES);
@@ -6795,6 +6798,7 @@ window.processStatusUpdate = async function(bookingId, newStatus, customerId, pa
                 vehicle_registration_number: registration,
                 assigned_driver_name: driverName,
                 driver_contact_number: phone,
+                vendor_whatsapp_number: vendorWhatsapp,
                 driver_commercial_license_path: licensePath,
                 green_card_trip_card_path: tripCardPath,
                 tourist_permit_type: 'confirmed',
