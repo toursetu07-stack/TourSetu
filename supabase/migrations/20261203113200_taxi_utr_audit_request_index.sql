@@ -1,0 +1,1 @@
+create index if not exists driver_service_request_utr_audit_request_idx on private.driver_service_request_utr_audit(request_id,created_at desc);
