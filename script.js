@@ -9293,7 +9293,7 @@ window.loadAgencyVendorSettlementBookings = async function(client, agencyId) {
         const title=document.createElement('strong');title.textContent=(row.package_title||'Agency package')+' · '+(row.legacy_booking_id?'Booking #'+row.legacy_booking_id:'UPI #'+row.id.slice(0,8));card.appendChild(title);
         const customer=document.createElement('span');customer.textContent='Customer: '+(row.customer_name||'—')+' · '+(row.customer_phone||'—')+' · Travel: '+(row.travel_date||'—');card.appendChild(customer);
         const token=document.createElement('span');token.textContent='Platform Token (15%): '+tokenStatus+' · '+money(row.platform_token_amount);card.appendChild(token);
-        const vendor=document.createElement('strong');vendor.textContent='Vendor Balance (85% at Pickup/Meetup): '+(received?'Received by Operator':'Pending Meetup')+' · '+money(balance);card.appendChild(vendor);
+        const vendor=document.createElement('strong');vendor.textContent=(row.package_total_amount?'Vendor Balance (85% at Pickup/Meetup): ':'Vendor Balance (pay at Pickup/Meetup): ')+(received?'Received by Operator':'Pending Meetup')+' · '+money(balance);card.appendChild(vendor);
         if(received && row.vendor_balance_method_note){const note=document.createElement('small');note.textContent='Method: '+row.vendor_balance_method_note;card.appendChild(note);}
         if(received && row.vendor_balance_received_at){const when=document.createElement('small');when.textContent='Confirmed: '+new Date(row.vendor_balance_received_at).toLocaleString('en-IN');card.appendChild(when);}
         const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px;flex-wrap:wrap;';
