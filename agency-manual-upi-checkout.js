@@ -42,12 +42,12 @@
     const packageAmount=legacyBookingId?Number(legacyBooking?.total_price):Number(pkg.agency_base_price);
     if(!Number.isFinite(packageAmount)||packageAmount<=0){status('The approved booking does not have a valid package total. Please contact TourSetu support.',true);return;}
     token=Math.round(packageAmount*.15*100)/100;
-    const vendorBalance=legacyBookingId?Math.round(packageAmount*.85*100)/100:packageAmount;
-    const customerTotal=legacyBookingId?packageAmount:packageAmount+token;
+    const vendorBalance=packageAmount;
+    const customerTotal=Math.round((packageAmount+token)*100)/100;
     if(!legacyBookingId){
       $('package-info').innerHTML='<h2></h2><p class="hint"></p>';$('package-info').querySelector('h2').textContent=pkg.title||pkg.destination||'Agency package';$('package-info').querySelector('p').textContent=pkg.description||'Agency tour package';
     }
-    $('base-price').textContent=money(vendorBalance);$('token-price').textContent=money(token);$('total-price').textContent=money(customerTotal);$('base-price-label').textContent=legacyBookingId?'85% Vendor Balance (pay later)':'Vendor base price';$('total-price-label').textContent=legacyBookingId?'Total package amount':'Customer total';
+    $('base-price').textContent=money(vendorBalance);$('token-price').textContent=money(token);$('total-price').textContent=money(customerTotal);$('base-price-label').textContent='Vendor base price (100%) — payable on tour start';$('total-price-label').textContent='Customer total (base + 15% commission)';
     $('upi-id').textContent=upi.upiId||'UPI ID not configured';
     $('upi-qr').alt='Booking-specific TourSetu UPI QR code with the exact 15% platform token amount';
     $('upi-qr').addEventListener('error',()=>{$('upi-qr').hidden=true;});
@@ -76,7 +76,9 @@
       'Package: '+(pkg?.title||pkg?.destination||'Agency package'),
       'Customer: '+customerName,
       'Phone: '+customerPhone,
-      '15% Token Amount: '+money(token),
+      'Vendor Base Price (100%): '+money(vendorBalance),
+      'TourSetu Platform Commission (15%): '+money(token),
+      'Customer Total: '+money(customerTotal),
       '12-digit UTR: '+utr
     ].join('\n');
     const link=document.createElement('a');
