@@ -30,6 +30,16 @@
               return insert(rows,options);
             };
           }
+          if(table==='hotels'&&builder&&typeof builder.select==='function'){
+            const select=builder.select.bind(builder);
+            builder.select=function(columns='*',options){
+              const requested=String(columns||'*').trim();
+              if(requested==='*'||requested.includes('*, rooms(*)')){
+                columns='hotel_id,owner_id,hotel_name,address,nearest_temple,total_rooms,available_rooms,room_price_per_night,hotel_photos,parking_photos,phone_masked,is_stop_sell,created_at,current_season,proximity_distance,hide_from_search,city,front_pictures_urls,status,room_image'+(requested.includes('rooms(*)')?', rooms(*)':'');
+              }
+              return select(columns,options);
+            };
+          }
           return builder;
         };
         c.__hotelGuestInsertWrapped=true;
