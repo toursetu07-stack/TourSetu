@@ -72,7 +72,7 @@
     const [profilesResult,manifestResult,assignmentResult]=await Promise.all([
       agencyIds.length?client.from('profiles').select('id,company_name,phone,role').in('id',agencyIds):Promise.resolve({data:[],error:null}),
       legacyIds.length?client.from('customer_passenger_manifests').select('booking_id,leader_traveler_name,whatsapp_mobile_number,exact_pickup_address,adults_count,kids_count,total_passengers').in('booking_id',legacyIds):Promise.resolve({data:[],error:null}),
-      legacyIds.length?client.from('agency_booking_vehicle_assignments').select('booking_id,agency_id,vehicle_model_name,vehicle_registration_number,assigned_driver_name,driver_contact_number').in('booking_id',legacyIds):Promise.resolve({data:[],error:null})
+      legacyIds.length?client.from('agency_booking_vehicle_assignments').select('booking_id,agency_id,vehicle_model_name,vehicle_registration_number,assigned_driver_name,driver_contact_number,vendor_whatsapp_number').in('booking_id',legacyIds):Promise.resolve({data:[],error:null})
     ]);
     agencyProfiles=profilesResult.data||[];
     bookingManifests=manifestResult.data||[];
@@ -125,6 +125,10 @@
   const manifestFor = (b, legacy) => {
     const id=Number(b.legacy_booking_id||legacy?.id);
     return Number.isFinite(id)?bookingManifests.find(x=>Number(x.booking_id)===id):null;
+  };
+  const assignmentFor = (b, legacy) => {
+    const id=Number(b.legacy_booking_id||legacy?.id);
+    return Number.isFinite(id)?vehicleAssignments.find(x=>Number(x.booking_id)===id):null;
   };
   const formatTourTime = (value) => {
     if(!value)return '';
@@ -205,8 +209,14 @@
   }
   const vendorPhoneFor = (b) => {
     const legacy=legacyBookings.find(x=>Number(x.id)===Number(b.legacy_booking_id));
-    const agency=agencyFor(b,legacy);
-    return phoneForWa(agency?.phone)||phoneForWa(b.vendor_phone_snapshot)||'';
+    const assignment=assignmentFor(b,legacy);
+    // Use the booking-specific payment contact only; never substitute the admin
+    // number or a generic agency profile phone for this operational contact.
+    return phoneForWa(assignment?.vendor_whatsapp_number)||phoneForWa(b.vendor_phone_snapshot)||'';
+  };
+  const vendorPhoneLabelFor = (b) => {
+    const phone=vendorPhoneFor(b);
+    return phone ? '+'+phone : 'Not saved';
   };
   function renderBookings(){
     const status=$('status-filter').value,q=$('booking-search').value.trim().toLowerCase();
@@ -223,7 +233,7 @@
           : '—';
       const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
       const roundedExpectedToken=Math.round(expectedToken*100)/100;
-      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+'<br><small>Vendor: <strong>'+esc(b.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+'</strong></small>'+(b.vendor_balance_method_note?'<br><small>'+esc(b.vendor_balance_method_note)+'</small>':'')+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small><br><small>Vendor WhatsApp: <strong>'+esc(vendorPhoneLabelFor(b))+'</strong></small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+'<br><small>Vendor: <strong>'+esc(b.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+'</strong></small>'+(b.vendor_balance_method_note?'<br><small>'+esc(b.vendor_balance_method_note)+'</small>':'')+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
       $('bookings-body').append(tr);
     });
   }
