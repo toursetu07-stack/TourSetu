@@ -89,7 +89,7 @@
     const q=$('legacy-booking-search').value.trim().toLowerCase();
     const rows=legacyBookings.filter(b=>[b.id,b.package_id,b.package_title,b.customer_email,b.customer_phone,b.customer_address,b.status,b.agency_id,b.agency_contact].some(v=>String(v??'').toLowerCase().includes(q)));
     const body=$('legacy-bookings-body');body.replaceChildren();
-    if(!rows.length){body.innerHTML='<tr><td colspan="8">No matching platform bookings.</td></tr>';return;}
+    if(!rows.length){body.innerHTML='<tr><td colspan="9">No matching platform bookings.</td></tr>';return;}
     const value=(v)=>v===null||v===undefined||v===''?'—':String(v);
     const cell=(label,v)=>'<div class="booking-detail"><strong>'+esc(label)+'</strong><span>'+esc(value(v))+'</span></div>';
     rows.forEach(b=>{
@@ -97,12 +97,12 @@
       const total=Number(b.total_price||0);
       const token=total*.15,vendor=total*.85;
       const tr=document.createElement('tr');
-      tr.innerHTML='<td><strong>#'+esc(b.id)+'</strong><br>'+esc(b.package_title)+'<br><small>Package ID: '+esc(b.package_id)+'</small></td><td>'+esc(b.customer_email)+'<br>'+esc(b.customer_phone)+'</td><td>'+esc(b.travel_date)+'</td><td>'+esc(b.selected_vehicles)+'</td><td><strong>'+money(total)+'</strong><br><small>15% token: '+money(token)+'<br>85% vendor: '+money(vendor)+'</small></td><td>'+esc(b.status)+'</td><td>'+esc(b.created_at?new Date(b.created_at).toLocaleString('en-IN'):'—')+'</td><td><details><summary>View all fields</summary><div class="booking-details-grid">'+
+      tr.innerHTML='<td><strong>#'+esc(b.id)+'</strong><br>'+esc(b.package_title)+'<br><small>Package ID: '+esc(b.package_id)+'</small></td><td>'+esc(b.customer_email)+'<br>'+esc(b.customer_phone)+'</td><td>'+esc(b.travel_date)+'</td><td>'+esc(b.selected_vehicles)+'</td><td><strong>'+money(total)+'</strong><br><small>15% token: '+money(token)+'<br>85% vendor: '+money(vendor)+'</small></td><td><strong>'+esc(linked?.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+'</strong><br><small>'+esc(linked?.vendor_balance_method_note||'')+'</small></td><td>'+esc(b.status)+'</td><td>'+esc(b.created_at?new Date(b.created_at).toLocaleString('en-IN'):'—')+'</td><td><details><summary>View all fields</summary><div class="booking-details-grid">'+
         cell('Booking ID',b.id)+cell('Package ID',b.package_id)+cell('Package title',b.package_title)+cell('Created at',b.created_at)+
         cell('Customer email',b.customer_email)+cell('Customer phone',b.customer_phone)+cell('Customer address',b.customer_address)+cell('Travel date',b.travel_date)+
         cell('Selected vehicles',b.selected_vehicles)+cell('Total price',money(total))+cell('15% token portion',money(token))+cell('85% vendor portion',money(vendor))+
         cell('Status',b.status)+cell('Agency ID',b.agency_id)+cell('Agency contact',b.agency_contact)+
-        cell('UTR / payment reference',linked?.utr_number)+cell('Linked UTR verification status',linked?.payment_status)+
+        cell('UTR / payment reference',linked?.utr_number)+cell('Linked UTR verification status',linked?.payment_status)+cell('Vendor meetup settlement',linked?.vendor_balance_status||'pending_meetup')+cell('Vendor payment method',linked?.vendor_balance_method_note)+
         '</div></details></td>';
       body.append(tr);
     });
@@ -111,10 +111,12 @@
     const status=$('status-filter').value,q=$('booking-search').value.trim().toLowerCase();
     const rows=bookings.filter(b=>(!status||b.payment_status===status)&&[b.customer_name,b.customer_phone,b.utr_number,b.package_title].some(v=>String(v||'').toLowerCase().includes(q)));
     $('bookings-body').replaceChildren();
-    if(!rows.length){$('bookings-body').innerHTML='<tr><td colspan="6">No matching bookings.</td></tr>';return;}
+    if(!rows.length){$('bookings-body').innerHTML='<tr><td colspan="7">No matching bookings.</td></tr>';return;}
     rows.forEach(b=>{
       const tr=document.createElement('tr');
       const badge='<span class="badge '+esc(b.payment_status)+'">'+esc(b.payment_status.replaceAll('_',' '))+'</span>';
+      const vendorBalance=Number(b.vendor_balance_amount ?? (b.package_total_amount ? Number(b.package_total_amount)*.85 : b.vendor_base_price));
+      const vendorSettlement=b.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup';
       const actions=b.payment_status==='pending_verification'
         ? '<button class="primary" data-verify="confirmed" data-id="'+b.id+'">Confirm</button><button class="danger" data-verify="rejected" data-id="'+b.id+'">Reject</button>'
         : b.payment_status==='confirmed'
@@ -122,7 +124,7 @@
           : '—';
       const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
       const roundedExpectedToken=Math.round(expectedToken*100)/100;
-      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><strong>'+esc(vendorSettlement)+'</strong><br><small>'+money(vendorBalance)+(b.vendor_balance_method_note?' · '+esc(b.vendor_balance_method_note):'')+'</small></td><td><div class="row-actions">'+actions+'</div></td>';
       $('bookings-body').append(tr);
     });
   }
