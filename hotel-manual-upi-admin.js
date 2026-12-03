@@ -67,17 +67,16 @@
         'Customer Total: '+money(total),'Please coordinate guest arrival and collect the full hotel base directly from the customer at check-in.'
       ].join('\n');
       const actions=document.createElement('div');actions.className='row-actions';
+      const cust=document.createElement('a');cust.className='secondary';cust.href=wa(c.customer_phone,customerMessage)||'#';cust.target='_blank';cust.rel='noopener noreferrer';cust.textContent='WhatsApp customer';
+      const owner=document.createElement('a');owner.className='secondary';owner.href=wa(c.owner_phone,hotelMessage)||'#';owner.target='_blank';owner.rel='noopener noreferrer';owner.textContent='WhatsApp hotel';
+      if(!c.customer_phone){cust.removeAttribute('href');cust.title='Customer WhatsApp number unavailable';}
+      if(!c.owner_phone){owner.removeAttribute('href');owner.title='Hotel owner WhatsApp number unavailable';}
+      actions.append(cust,owner);
       if(b.manual_upi_status==='pending_verification'){
         const confirm=document.createElement('button');confirm.className='primary';confirm.dataset.hotelVerify='paid';confirm.dataset.id=b.id;confirm.textContent='Confirm UTR';
         const reject=document.createElement('button');reject.className='danger';reject.dataset.hotelVerify='rejected';reject.dataset.id=b.id;reject.textContent='Reject UTR';
         actions.append(confirm,reject);
-      }else if(b.manual_upi_status==='paid'){
-        const cust=document.createElement('a');cust.className='secondary';cust.href=wa(c.customer_phone,customerMessage)||'#';cust.target='_blank';cust.rel='noopener noreferrer';cust.textContent='WhatsApp customer';
-        const owner=document.createElement('a');owner.className='secondary';owner.href=wa(c.owner_phone,hotelMessage)||'#';owner.target='_blank';owner.rel='noopener noreferrer';owner.textContent='WhatsApp hotel';
-        if(!c.customer_phone){cust.removeAttribute('href');cust.title='Customer WhatsApp number unavailable';}
-        if(!c.owner_phone){owner.removeAttribute('href');owner.title='Hotel owner WhatsApp number unavailable';}
-        actions.append(cust,owner);
-      }else actions.textContent='—';
+      }
       const price=document.createElement('td');price.innerHTML='<strong>Base: '+esc(money(base))+'</strong><br><small>15% Token: '+esc(money(commission))+'<br>Total: '+esc(money(total))+'</small>';
       const identity=document.createElement('td');identity.innerHTML='<strong>'+esc(b.hotel_name)+'</strong><br><small>'+esc(b.room_type)+' · '+esc(b.customer_email||b.customer_id)+'</small><br><small>Booking: '+esc(b.id)+'</small>';
       const dates=document.createElement('td');dates.textContent=b.check_in_date+' → '+b.check_out_date+' · '+b.rooms_booked+' room(s) · '+(b.guests_count||1)+' guest(s)';
