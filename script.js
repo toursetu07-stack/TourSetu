@@ -9261,6 +9261,60 @@ window.renderAgencyBookings = function(bookings) {
 };
 
 /* =========================================
+   Vendor meetup settlement (manual-UPI Agency bookings)
+   ========================================= */
+window.loadAgencyVendorSettlementBookings = async function(client, agencyId) {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    const section = document.createElement('section');
+    section.style.cssText = 'margin-top:24px;padding:20px;background:#fff;border:1px solid #dce5e2;border-radius:12px;';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Manual UPI Bookings — Vendor Meetup Balance';
+    section.appendChild(heading);
+    const hint = document.createElement('p');
+    hint.textContent = 'The 15% TourSetu platform token must be verified first. Confirm the remaining vendor balance only after receiving it directly at pickup / meetup.';
+    hint.style.cssText = 'color:#64748b;font-size:13px;';
+    section.appendChild(hint);
+    const list = document.createElement('div');
+    list.style.cssText = 'display:grid;gap:12px;';
+    section.appendChild(list);
+    main.appendChild(section);
+    const {data:rows,error} = await client.from('agency_package_bookings').select('id,legacy_booking_id,package_title,customer_name,customer_phone,travel_date,vendor_base_price,package_total_amount,vendor_balance_amount,platform_token_amount,payment_status,vendor_balance_status,vendor_balance_method_note,vendor_balance_received_at').eq('agency_id',agencyId).order('created_at',{ascending:false}).limit(300);
+    if(error){ const p=document.createElement('p');p.textContent='Could not load meetup settlements: '+error.message;p.style.color='#b91c1c';list.appendChild(p);return; }
+    if(!rows?.length){const p=document.createElement('p');p.textContent='No manual UPI package bookings found.';p.style.color='#64748b';list.appendChild(p);return;}
+    const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(value||0));
+    rows.forEach(row=>{
+        const total = Number(row.package_total_amount || (Number(row.vendor_base_price||0) + Number(row.platform_token_amount||0)));
+        const balance = Number(row.vendor_balance_amount ?? (row.package_total_amount ? total*.85 : row.vendor_base_price));
+        const tokenStatus = row.payment_status==='confirmed'?'Verified':row.payment_status==='pending_verification'?'UTR Submitted':row.payment_status==='rejected'?'Rejected':'Pending';
+        const received = row.vendor_balance_status==='received';
+        const card=document.createElement('article');
+        card.style.cssText='padding:14px;border:1px solid #e2e8f0;border-radius:10px;display:grid;gap:8px;';
+        const title=document.createElement('strong');title.textContent=(row.package_title||'Agency package')+' · '+(row.legacy_booking_id?'Booking #'+row.legacy_booking_id:'UPI #'+row.id.slice(0,8));card.appendChild(title);
+        const customer=document.createElement('span');customer.textContent='Customer: '+(row.customer_name||'—')+' · '+(row.customer_phone||'—')+' · Travel: '+(row.travel_date||'—');card.appendChild(customer);
+        const token=document.createElement('span');token.textContent='Platform Token (15%): '+tokenStatus+' · '+money(row.platform_token_amount);card.appendChild(token);
+        const vendor=document.createElement('strong');vendor.textContent='Vendor Balance (85% at Pickup/Meetup): '+(received?'Received by Operator':'Pending Meetup')+' · '+money(balance);card.appendChild(vendor);
+        if(received && row.vendor_balance_method_note){const note=document.createElement('small');note.textContent='Method: '+row.vendor_balance_method_note;card.appendChild(note);}
+        if(received && row.vendor_balance_received_at){const when=document.createElement('small');when.textContent='Confirmed: '+new Date(row.vendor_balance_received_at).toLocaleString('en-IN');card.appendChild(when);}
+        const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px;flex-wrap:wrap;';
+        if(!received){
+            const mark=document.createElement('button');mark.type='button';mark.textContent='85% Meetup Payment Received';mark.disabled=row.payment_status!=='confirmed';mark.title=mark.disabled?'Available after the 15% platform token is verified.':'Confirm vendor balance received';mark.style.cssText='padding:10px 14px;border:0;border-radius:8px;background:#16734a;color:white;font-weight:700;cursor:pointer;';
+            mark.addEventListener('click',async()=>{
+                const method=window.prompt('Optional payment method note (e.g. Cash or Direct UPI):','')||'';
+                mark.disabled=true;
+                const {error:saveError}=await client.rpc('mark_vendor_balance_received',{p_booking_id:row.id,p_method_note:method.trim().slice(0,80)||null});
+                if(saveError){window.alert('Could not save meetup payment: '+saveError.message);mark.disabled=false;return;}
+                window.alert('Vendor meetup balance confirmation saved.');
+                await window.loadAgencyVendorSettlementBookings(client,agencyId);
+            });
+            actions.appendChild(mark);
+        }
+        const wa=document.createElement('a');wa.href='https://wa.me/919286166994?text='+encodeURIComponent('TourSetu 85% Meetup Payment Confirmation\nBooking ID: '+(row.legacy_booking_id||row.id)+'\nPackage: '+(row.package_title||'Agency package')+'\n85% Vendor Balance: '+money(balance)+'\nStatus: '+(received?'Received by Operator':'Pending Meetup'));wa.target='_blank';wa.rel='noopener noreferrer';wa.textContent='WhatsApp Confirmation';wa.style.cssText='padding:10px 14px;border:1px solid #16734a;border-radius:8px;color:#16734a;text-decoration:none;font-weight:700;';
+        actions.appendChild(wa);card.appendChild(actions);list.appendChild(card);
+    });
+};
+
+/* =========================================
    13. DATA FETCHING (MATCHING agency_id)
    ========================================= */
 window.loadAgencyDashboard = async function() {
@@ -9280,6 +9334,7 @@ window.loadAgencyDashboard = async function() {
 
             if (error) throw error;
             window.renderAgencyBookings(bookings || []);
+            await window.loadAgencyVendorSettlementBookings(client, user.id);
         }
     } catch (err) {
         console.error("Fetch Error:", err);
