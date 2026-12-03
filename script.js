@@ -5655,6 +5655,88 @@ function createAgencyTrekkingBox(title, items, accent, background) {
     return box;
 }
 
+
+function createAgencyVendorSettlementPanel(booking, ledger) {
+    const panel = createAgencyDashboardElement('section', null,
+        'margin-top:18px;padding:16px;background:#fffaf0;border:1px solid #f4d9a6;border-radius:10px;');
+    panel.appendChild(createAgencyDashboardElement('h4', 'Payment settlement',
+        'margin:0 0 12px;color:#2d3436;font-size:15px;'));
+
+    const tokenStatus = !ledger ? 'Pending' :
+        ledger.payment_status === 'confirmed' ? 'Verified' :
+        ledger.payment_status === 'pending_verification' ? 'UTR Submitted' :
+        ledger.payment_status === 'rejected' ? 'UTR Rejected' : 'Pending';
+    const isSplit = Boolean((ledger && ledger.package_total_amount != null) || (booking && booking.total_price != null));
+    const vendorAmount = ledger
+        ? Number(ledger.vendor_balance_amount != null ? ledger.vendor_balance_amount : (isSplit ? (booking?.total_price || ledger.customer_total_amount) * 0.85 : ledger.vendor_base_price))
+        : Number(booking?.total_price || 0) * 0.85;
+    const vendorStatus = ledger?.vendor_balance_status === 'received' ? 'Received by Operator' : 'Pending Meetup';
+    const amountLabel = isSplit ? 'Vendor Balance (85% at Pickup/Meetup)' : 'Vendor Base Amount at Pickup/Meetup';
+    const rowStyle = 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #f0e5d0;';
+    const tokenRow = createAgencyDashboardElement('div', null, rowStyle);
+    tokenRow.appendChild(createAgencyDashboardElement('strong', 'Platform Token (15%)'));
+    tokenRow.appendChild(createAgencyDashboardElement('span', tokenStatus, 'font-weight:800;color:' + (tokenStatus === 'Verified' ? '#16834a' : '#9a6500') + ';'));
+    panel.appendChild(tokenRow);
+
+    const vendorRow = createAgencyDashboardElement('div', null, rowStyle);
+    vendorRow.appendChild(createAgencyDashboardElement('strong', amountLabel));
+    vendorRow.appendChild(createAgencyDashboardElement('span', vendorStatus + ' · ₹' + vendorAmount.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}),
+        'font-weight:800;color:' + (vendorStatus === 'Received by Operator' ? '#16834a' : '#9a6500') + ';'));
+    panel.appendChild(vendorRow);
+
+    if (ledger?.vendor_balance_method_note) {
+        panel.appendChild(createAgencyDashboardElement('p', 'Method note: ' + ledger.vendor_balance_method_note,
+            'margin:8px 0 0;color:#59636e;font-size:12px;'));
+    }
+    if (ledger?.vendor_balance_received_at) {
+        panel.appendChild(createAgencyDashboardElement('p', 'Marked received: ' + new Date(ledger.vendor_balance_received_at).toLocaleString('en-IN'),
+            'margin:5px 0 0;color:#59636e;font-size:12px;'));
+    }
+
+    if (ledger && ledger.payment_status === 'confirmed' && ledger.vendor_balance_status !== 'received') {
+        const note = createAgencyDashboardElement('input');
+        note.type = 'text';
+        note.maxLength = 120;
+        note.placeholder = 'Optional method note (e.g. Cash or Direct UPI)';
+        note.setAttribute('aria-label', 'Optional vendor meetup payment method note');
+        note.dataset.vendorMethodNote = ledger.id;
+        note.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:11px;border:1px solid #d5dbe2;border-radius:8px;font:inherit;';
+        panel.appendChild(note);
+        const receive = createAgencyDashboardElement('button', 'Mark 85% Meetup Payment Received',
+            'margin-top:10px;background:#16834a;color:white;border:0;border-radius:8px;padding:11px 15px;font-weight:800;cursor:pointer;');
+        receive.type = 'button';
+        receive.dataset.agencyVendorReceived = ledger.id;
+        panel.appendChild(receive);
+    } else if (ledger?.vendor_balance_status === 'received') {
+        const wa = createAgencyDashboardElement('button', 'WhatsApp Meetup Confirmation',
+            'margin-top:10px;background:#128c7e;color:white;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;');
+        wa.type = 'button';
+        wa.dataset.agencyVendorWa = ledger.id;
+        wa.dataset.vendorAmount = String(vendorAmount);
+        wa.dataset.vendorBookingId = String(booking?.id || ledger.legacy_booking_id || ledger.id);
+        panel.appendChild(wa);
+    } else if (!ledger && booking && ['approved','confirmed','paid'].includes(String(booking.status || '').toLowerCase())) {
+        panel.appendChild(createAgencyDashboardElement('p', 'The 15% token is pending. The meetup balance can be confirmed after the UTR is verified.',
+            'margin:10px 0 0;color:#7a5a25;font-size:12px;'));
+    }
+    return panel;
+}
+
+function createAgencyDirectPackageBookingCard(ledger) {
+    const card = createAgencyDashboardElement('article', null,
+        'background:white;padding:22px;margin-bottom:18px;border-left:5px solid #2ecc71;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);');
+    card.appendChild(createAgencyDashboardElement('h3', ledger.package_title || 'Agency package booking',
+        'margin:0 0 6px;color:#2d3436;'));
+    card.appendChild(createAgencyDashboardElement('p', 'Package booking ID: ' + ledger.id,
+        'margin:0;color:#64748b;font-size:12px;overflow-wrap:anywhere;'));
+    card.appendChild(createAgencyDashboardElement('p', 'Customer: ' + ledger.customer_name + ' · ' + ledger.customer_phone,
+        'margin:8px 0;color:#475569;'));
+    card.appendChild(createAgencyDashboardElement('p', 'Travel: ' + ledger.travel_date + ' · Guests: ' + ledger.guest_count + ' · Total: ₹' + Number(ledger.customer_total_amount || 0).toLocaleString('en-IN'),
+        'margin:8px 0;color:#475569;'));
+    card.appendChild(createAgencyVendorSettlementPanel(null, ledger));
+    return card;
+}
+
 function createAgencyBookingCard(booking) {
     const isPaid = booking.status === 'paid';
     const isPending = booking.status === 'pending';
@@ -5876,11 +5958,14 @@ function createAgencyBookingCard(booking) {
         actions.appendChild(actionRow);
     }
     card.appendChild(actions);
+    if (booking._agencyPaymentLedger || ['approved','confirmed','paid'].includes(String(booking.status || '').toLowerCase())) {
+        card.appendChild(createAgencyVendorSettlementPanel(booking, booking._agencyPaymentLedger || null));
+    }
 
     return card;
 }
 
-async function renderAgencyBookingsTab(container, bookingsData) {
+async function renderAgencyBookingsTab(container, bookingsData, userId, client) {
     container.replaceChildren();
     container.appendChild(createAgencySectionTitle('Customer Bookings', '📅'));
 
@@ -5889,17 +5974,70 @@ async function renderAgencyBookingsTab(container, bookingsData) {
     listArea.appendChild(createAgencyDashboardElement('p', 'Loading...'));
     container.appendChild(listArea);
 
-    if (!bookingsData || bookingsData.length === 0) {
+    const { data: settlementRows, error: settlementError } = await client
+        .from('agency_package_bookings')
+        .select('*')
+        .eq('agency_id', userId)
+        .order('created_at', { ascending: false });
+    if (settlementError) {
+        console.error('Agency vendor settlement fetch failed:', settlementError);
+        setAgencyTabMessage(listArea, 'Unable to load payment settlement details: ' + settlementError.message,
+            'padding:16px;color:#9b2c2c;background:#fff5f5;border-radius:10px;');
+        return;
+    }
+
+    const ledgers = settlementRows || [];
+    const byLegacyId = new Map(ledgers.filter(row => row.legacy_booking_id != null)
+        .map(row => [String(row.legacy_booking_id), row]));
+    const agencyBookings = Array.isArray(bookingsData) ? bookingsData : [];
+    agencyBookings.forEach(booking => { booking._agencyPaymentLedger = byLegacyId.get(String(booking.id)) || null; });
+
+    if (agencyBookings.length === 0 && ledgers.length === 0) {
         setAgencyTabMessage(listArea, 'No booking requests found.', 'padding:20px;color:#666;background:white;border-radius:10px;');
         return;
     }
 
     listArea.replaceChildren();
-    bookingsData.forEach(function (booking) {
+    agencyBookings.forEach(function (booking) {
         listArea.appendChild(createAgencyBookingCard(booking));
     });
+    ledgers.filter(row => row.legacy_booking_id == null).forEach(row => {
+        listArea.appendChild(createAgencyDirectPackageBookingCard(row));
+    });
 
-    listArea.addEventListener('click', function (event) {
+    listArea.addEventListener('click', async function (event) {
+        const receive = event.target.closest('[data-agency-vendor-received]');
+        if (receive && listArea.contains(receive)) {
+            const ledgerId = receive.dataset.agencyVendorReceived;
+            const noteInput = listArea.querySelector('[data-vendor-method-note="' + ledgerId + '"]');
+            const methodNote = String(noteInput?.value || '').trim();
+            if (!window.confirm('Confirm that you received the vendor meetup balance for this booking?')) return;
+            receive.disabled = true;
+            const { error } = await client.rpc('mark_agency_vendor_balance_received', {
+                p_booking_id: ledgerId,
+                p_method_note: methodNote || null
+            });
+            if (error) {
+                alert('Meetup payment confirmation failed: ' + error.message);
+                receive.disabled = false;
+                return;
+            }
+            await renderAgencyBookingsTab(container, agencyBookings, userId, client);
+            return;
+        }
+
+        const wa = event.target.closest('[data-agency-vendor-wa]');
+        if (wa && listArea.contains(wa)) {
+            const bookingId = wa.dataset.vendorBookingId;
+            const amount = Number(wa.dataset.vendorAmount || 0);
+            const message = 'TourSetu meetup payment confirmation: Booking ID ' + bookingId +
+                '. The operator has confirmed receiving the vendor balance of ₹' +
+                amount.toLocaleString('en-IN', {minimumFractionDigits:2,maximumFractionDigits:2}) +
+                ' at pickup/meetup.';
+            window.open('https://wa.me/919286166994?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
+            return;
+        }
+
         const button = event.target.closest('[data-agency-booking-action]');
         if (!button || !listArea.contains(button)) return;
         const action = button.dataset.agencyBookingAction;
@@ -6262,7 +6400,7 @@ window.showTab = async function(tabName) {
         const activePackageCount = document.getElementById('act-pkg-count');
         if (activePackageCount) activePackageCount.textContent = String(count || 0);
     } else if (tabName === 'bookings') {
-        await renderAgencyBookingsTab(container, bookingsData);
+        await renderAgencyBookingsTab(container, bookingsData, user.id, client);
     } else if (tabName === 'packages') {
         await renderAgencyPackagesTab(container, user.id, client);
     } else if (tabName === 'hotels') {
