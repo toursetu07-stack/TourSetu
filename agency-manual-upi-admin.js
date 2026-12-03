@@ -71,6 +71,7 @@
     $('kpi-pending').textContent=bookings.filter(x=>x.payment_status==='pending_verification').length;
     $('kpi-confirmed').textContent=bookings.filter(x=>x.payment_status==='confirmed').length;
     $('kpi-token').textContent=money(bookings.filter(x=>x.payment_status==='confirmed').reduce((s,x)=>s+Number(x.platform_token_amount||0),0));
+    $('kpi-vendor-received').textContent=bookings.filter(x=>x.vendor_balance_status==='received').length;
     renderPackages();renderBookings();renderLegacyBookings();msg('Dashboard updated.');
   }
   function renderPackages(){
@@ -102,7 +103,7 @@
         cell('Customer email',b.customer_email)+cell('Customer phone',b.customer_phone)+cell('Customer address',b.customer_address)+cell('Travel date',b.travel_date)+
         cell('Selected vehicles',b.selected_vehicles)+cell('Total price',money(total))+cell('15% token portion',money(token))+cell('85% vendor portion',money(vendor))+
         cell('Status',b.status)+cell('Agency ID',b.agency_id)+cell('Agency contact',b.agency_contact)+
-        cell('UTR / payment reference',linked?.utr_number)+cell('Linked UTR verification status',linked?.payment_status)+
+        cell('UTR / payment reference',linked?.utr_number)+cell('Platform token status',linked?.payment_status||'pending')+cell('Vendor balance amount',money(linked?.vendor_balance_amount ?? (linked?.legacy_booking_id ? vendor : (linked?.vendor_base_price ?? vendor))))+cell('85% meetup settlement',linked?.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+cell('Settlement method note',linked?.vendor_balance_method_note)+cell('Settlement received at',linked?.vendor_balance_received_at ? new Date(linked.vendor_balance_received_at).toLocaleString('en-IN') : null)+
         '</div></details></td>';
       body.append(tr);
     });
@@ -122,7 +123,7 @@
           : '—';
       const expectedToken=Number(b.platform_token_amount||((b.legacy_booking_id?Number(b.package_total_amount||0):Number(b.vendor_base_price||0))*.15));
       const roundedExpectedToken=Math.round(expectedToken*100)/100;
-      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
+      tr.innerHTML='<td><strong>'+esc(b.customer_name)+'</strong><br>'+esc(b.customer_phone)+'<br><small>'+esc(b.package_title)+'</small>'+(b.legacy_booking_id?'<br><small>Existing request #'+esc(b.legacy_booking_id)+'</small>':'')+'</td><td>'+esc(b.travel_date)+'<br>'+esc(b.guest_count)+' guests</td><td>Base '+money(b.vendor_base_price)+'<br>Token '+money(roundedExpectedToken)+'<br><strong>Total '+money(b.customer_total_amount)+'</strong></td><td><strong>'+esc(b.utr_number)+'</strong><br><small>Expected 15% token: <strong>'+money(roundedExpectedToken)+'</strong></small></td><td>'+badge+'<br><small>Vendor: <strong>'+esc(b.vendor_balance_status==='received'?'Received by Operator':'Pending Meetup')+'</strong></small>'+(b.vendor_balance_method_note?'<br><small>'+esc(b.vendor_balance_method_note)+'</small>':'')+(b.verification_note?'<br><small>'+esc(b.verification_note)+'</small>':'')+'</td><td><div class="row-actions">'+actions+'</div></td>';
       $('bookings-body').append(tr);
     });
   }
