@@ -4188,7 +4188,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
                 );
                 const qrArea=document.createElement('div');
                 qrArea.style.cssText='display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;';
-                const qr=document.createElement('img');qr.alt='Booking-specific TourSetu UPI QR code with the exact 15% platform token amount';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
+                const qr=document.createElement('img');qr.alt='Booking-specific TourSetu UPI QR code with the exact 15% platform commission amount';qr.style.cssText='width:150px;height:150px;object-fit:contain;border-radius:8px;';
                 const payDetails=document.createElement('div');payDetails.style.cssText='display:flex;flex-direction:column;gap:9px;flex:1;min-width:180px;';
                 const upiLabel=document.createElement('span');upiLabel.textContent='UPI ID';upiLabel.style.cssText='font-size:12px;color:#64748b;';
                 const upiValue=document.createElement('strong');upiValue.textContent=upiId;upiValue.style.cssText='font-size:17px;color:#123c35;overflow-wrap:anywhere;';
@@ -4252,7 +4252,7 @@ window.openCustomerPassengerManifest = async function(bookingId) {
             };
             const openPaymentCheckout = async () => {
                 // All approved Customer Agency bookings use the manual UPI modal.
-                // The booking's saved total is split into 15% token and 85% vendor balance.
+                // The approved booking's saved amount is the 100% vendor base; the 15% commission is added on top.
                 if (/^\d+$/.test(String(booking.package_id || '')) && booking.agency_id) {
                     openManualUpiModal();
                     return;
