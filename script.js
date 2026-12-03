@@ -3852,8 +3852,13 @@ if (selectedType === 'hotel') {
             appendAgencyText(statusPanel,'p','❌ REQUEST DECLINED','margin:0;color:#d63031;font-weight:bold;');
             appendAgencyText(statusPanel,'small','The travel agency has denied this booking request.');
         }else{
-            appendAgencyText(statusPanel,'p','🔒 Contact Details Locked','margin:0;color:#636e72;font-size:13px;');
-            appendAgencyText(statusPanel,'small','Available only after payment is confirmed');
+            if(status==='pending' && !approved){
+                appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
+                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% token payment.','color:#7c5b2e;line-height:1.5;');
+            }else{
+                appendAgencyText(statusPanel,'p','🔒 Contact Details Locked','margin:0;color:#636e72;font-size:13px;');
+                appendAgencyText(statusPanel,'small','Available only after payment is confirmed');
+            }
             if(approved){
                 const paymentButton=document.createElement('button');
                 paymentButton.type='button';
