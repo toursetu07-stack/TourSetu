@@ -26,3 +26,16 @@ Admin actions are shown only for confirmed bookings. Links open WhatsApp with a 
 4. Configure the verified UPI ID and QR asset before accepting real payments.
 5. Test a ₹25,000 package, expect ₹3,750 token and ₹28,750 total. Test duplicate UTR, malformed UTR, customer access to another customer's booking, non-admin verification, admin confirmation/rejection, and WhatsApp link destinations.
 6. Verify Hotel and Taxi bookings continue to use their existing workflows.
+
+## Vendor meetup balance settlement
+
+The 15% platform token remains a separate payment to TourSetu and is verified through the existing UTR workflow. The remaining vendor balance is paid directly to the assigned Agency operator at pickup / meetup.
+
+- Agency operators can view their own manual-UPI booking settlement rows.
+- The "85% Meetup Payment Received" action is enabled only after the platform token status is `confirmed`.
+- An optional payment-method note (for example, `Cash` or `Direct UPI`) is stored with the confirmation.
+- The agency can open a prefilled WhatsApp confirmation to TourSetu containing the booking reference and vendor balance.
+- `public.mark_vendor_balance_received` delegates to a private SECURITY DEFINER function that checks the authenticated user, booking agency ownership, confirmed platform-token status, and pending meetup state. A received settlement cannot be confirmed again.
+- The Admin dashboard shows the vendor meetup settlement status and method alongside the existing UTR verification state.
+
+For legacy manifest bookings, `vendor_balance_amount` is the saved 85% portion of the full booking total. For direct package checkout rows that use the existing vendor-base-plus-token pricing model, the displayed vendor balance remains the saved vendor base price; it is not relabeled as an 85% mathematical split.
