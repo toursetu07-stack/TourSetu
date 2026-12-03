@@ -3777,12 +3777,12 @@ if (selectedType === 'hotel') {
         const approved=status==='approved'||status==='confirmed';
         const paid=status==='paid';
         const utrState=String(ledger?.payment_status||'').toLowerCase();
-        const hasSubmittedUtr=['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
+        const hasSubmittedUtr=!!String(ledger?.utr_number||'').trim()||['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
         const vendorBalanceAmount=Number(ledger?.vendor_balance_amount ?? (Number(b.total_price||0)*0.85));
         const moneyInr=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(value||0));
         const cancelled=status==='cancelled';
         const denied=status==='denied'||status==='rejected';
-        const statusColor=paid?'#2ecc71':approved?'#3498db':denied?'#ff7675':cancelled?'#636e72':'#ff9f43';
+        const statusColor=paid?'#2ecc71':hasSubmittedUtr?'#d97706':approved?'#3498db':denied?'#ff7675':cancelled?'#636e72':'#ff9f43';
 
         const today=new Date();today.setHours(0,0,0,0);
         const travelDate=b.travel_date?new Date(b.travel_date):null;
@@ -3791,6 +3791,8 @@ if (selectedType === 'hotel') {
 
         let friendlyStatus=status.toUpperCase();
         if(friendlyStatus==='APPROVED')friendlyStatus='CONFIRMED (PENDING PAYMENT)';
+        if(hasSubmittedUtr&&!['confirmed','verified','paid'].includes(utrState)&&!paid)friendlyStatus='UTR SUBMITTED — WAITING FOR ADMIN VERIFICATION';
+        else if(hasSubmittedUtr&&!paid)friendlyStatus='15% TOKEN SUBMITTED — ADMIN VERIFICATION';
 
         const card=document.createElement('div');
         card.className='card';
@@ -3852,7 +3854,10 @@ if (selectedType === 'hotel') {
             appendAgencyText(statusPanel,'p','❌ REQUEST DECLINED','margin:0;color:#d63031;font-weight:bold;');
             appendAgencyText(statusPanel,'small','The travel agency has denied this booking request.');
         }else{
-            if(status==='pending' && !approved){
+            if(hasSubmittedUtr&&!paid){
+                appendAgencyText(statusPanel,'p','🟠 UTR Submitted — Waiting for Admin Verification','margin:0 0 6px;color:#b45309;font-weight:900;font-size:15px;');
+                appendAgencyText(statusPanel,'small','Your 12-digit UTR has been received. Please wait for admin verification.','color:#7c5b2e;line-height:1.5;');
+            }else if(status==='pending' && !approved){
                 appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
                 appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% token payment.','color:#7c5b2e;line-height:1.5;');
             }else{
@@ -3873,7 +3878,7 @@ if (selectedType === 'hotel') {
             const balanceNotice=document.createElement('div');
             balanceNotice.setAttribute('role','status');
             balanceNotice.style.cssText='margin-top:14px;padding:15px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;font-size:14px;line-height:1.55;';
-            const balanceHeading=document.createElement('strong');balanceHeading.textContent='✅ 15% Platform Token submitted';balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
+            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 85% Vendor Balance — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
             const balanceText=document.createElement('span');balanceText.textContent='Jis din aapka tour start hoga, us din aap direct agency ko bacha hua '+moneyInr(vendorBalanceAmount)+' pay kar dein.';balanceText.style.cssText='display:block;font-weight:700;';
             balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
         }
@@ -3929,6 +3934,27 @@ if (selectedType === 'hotel') {
         });
     }
 };
+
+/* Refresh My Trip Requests when a customer returns from WhatsApp or restores the tab. */
+if (!window.__toursetuCustomerUtrRefreshBound) {
+    window.__toursetuCustomerUtrRefreshBound = true;
+    let lastCustomerUtrRefreshAt = 0;
+    const refreshCustomerUtrRequests = () => {
+        if (document.visibilityState === 'hidden') return;
+        const title = document.getElementById('result-title');
+        const container = document.getElementById('customer-pkg-list');
+        if (!container || !title || !/my trip requests/i.test(title.textContent || '')) return;
+        const now = Date.now();
+        if (now - lastCustomerUtrRefreshAt < 700) return;
+        lastCustomerUtrRefreshAt = now;
+        if (typeof window.renderCustomerRequests === 'function') {
+            window.renderCustomerRequests().catch(error => console.error('Customer UTR state refresh failed:', error));
+        }
+    };
+    window.addEventListener('focus', refreshCustomerUtrRequests);
+    window.addEventListener('pageshow', refreshCustomerUtrRequests);
+    document.addEventListener('visibilitychange', refreshCustomerUtrRequests);
+}
 
 
 /* Persisted UTR confirmation: never send a submitted customer back to the manifest. */
