@@ -3965,18 +3965,16 @@ window.openCustomerPassengerManifest = async function(bookingId) {
         .select('id,customer_id,status,total_price,package_title,travel_date,package_id,agency_id')
         .eq('id', String(bookingId)).eq('customer_id', user.id).single();
     if (bookingError || !booking) { alert('Booking could not be verified. Please refresh and try again.'); return; }
-    if (!['approved','confirmed'].includes(String(booking.status || '').toLowerCase()) && String(booking.status||'').toLowerCase()!=='paid') {
-        alert('Payment is available only after the agency approves your request.'); return;
-    }
-
-    // Check the customer's own persisted UTR before any manifest UI is created.
+    // Check the customer's own persisted UTR before any manifest UI or approval gate.
     const {data:existingLedger,error:ledgerError}=await client.from('agency_package_bookings')
         .select('id,utr_number,payment_status,platform_token_amount,vendor_balance_amount,package_total_amount')
         .eq('legacy_booking_id',Number(booking.id)).eq('customer_id',user.id).maybeSingle();
     if(ledgerError){console.error('Existing customer UTR status lookup failed:',ledgerError);alert('Payment status could not be checked safely. Please refresh and try again.');return;}
     const paymentState=String(existingLedger?.payment_status||'').toLowerCase();
     if(existingLedger && ['pending_verification','utr_submitted','confirmed','verified','paid'].includes(paymentState)){window.openCustomerUtrConfirmation(booking,existingLedger);return;}
-    if(String(booking.status||'').toLowerCase()==='paid' && existingLedger){window.openCustomerUtrConfirmation(booking,existingLedger);return;}
+    if (!['approved','confirmed'].includes(String(booking.status || '').toLowerCase())) {
+        alert('Payment is available only after the agency approves your request.'); return;
+    }
 
     const overlay = document.createElement('div');
     overlay.id = 'customer-passenger-manifest-modal';
