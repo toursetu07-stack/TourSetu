@@ -6863,6 +6863,7 @@ window.processStatusUpdate = async function(bookingId, newStatus, customerId, pa
         if (!Array.isArray(result.data) || result.data.length !== 1 || result.data[0].status !== newStatus) {
             throw new Error('Booking was not updated. It may no longer be awaiting approval.');
         }
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'agency');
         if (newStatus === 'approved') sendPushNotification(customerId, 'Booking Approved! ✅', 'Your trip for ' + String(packageTitle || 'your package') + ' has been approved after vehicle, driver and permit details were submitted.');
         else sendPushNotification(customerId, 'Booking Update', 'Your booking request for ' + String(packageTitle || 'your package') + ' was not accepted.');
         window.closeActionModal();
