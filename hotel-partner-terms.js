@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const HOTEL_TERMS_VERSION = '2026-10-02-v4';
+    const HOTEL_TERMS_VERSION = '2026-12-04-v5';
 
     function hotelPartnerTermsHtml() {
         return '<h2>📄 TourSetu Hotel Partner Terms & Conditions</h2>' +
@@ -16,8 +16,8 @@
             '<p>Hotel agrees to provide designated resting spaces/facilities for tour operator drivers as specified in the property amenity profile during the onboarding process.</p>' +
             '<h3>4. No-Show & Emergency Weather Policy</h3>' +
             '<p>In instances of Yatra stoppage due to natural disasters (landslides, severe weather) preventing tourist arrival, the hotel agrees to honor date-shifting or flexible cancellation guidelines without imposing arbitrary penalty fees.</p>' +
-            '<h3>5. Platform Commission & Transaction Fees</h3>' +
-            '<p>Hotel Partner confirms that it is ready to pay <strong>4% TourSetu platform commission + 2% gateway transaction fee + applicable GST on the transaction fee</strong> from the total package price for bookings generated through the TourSetu marketplace. These applicable platform and transaction charges will be deducted/settled according to TourSetu payout terms.</p>';
+            '<h3>5. Platform Commission</h3>' +
+            '<p>Hotel Partner agrees to the 15% TourSetu platform commission calculated on top of the approved hotel base price. The customer pays 100% of the hotel base price directly to the hotel at check-in and pays the 15% TourSetu platform commission separately online via UPI to confirm the booking.</p>';
     }
 
     function renderHotelTermsGate(user, originalDashboard) {
