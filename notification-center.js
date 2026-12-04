@@ -4,7 +4,7 @@
 const ROOT='toursetu-notification-center', STYLE='toursetu-notification-center-style';
 let db=null,user=null,channel=null,isOpen=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function getDb(){try{if(typeof window.getClient==='function')return window.getClient();return window.supabaseClient||window.supabase||window._supabase||null;}catch(_){return null;}}
+function getDb(){try{if(typeof window.getClient==='function')return window.getClient();return window.__toursetuSupabaseClient||window.supabaseClient||window.supabase||window._supabase||null;}catch(_){return null;}}
 function styles(){if(document.getElementById(STYLE))return;const s=document.createElement('style');s.id=STYLE;s.textContent=`
 #${ROOT}{position:fixed;right:18px;bottom:18px;z-index:999990;font:14px Inter,Arial,sans-serif;color:#26332f}
 #${ROOT} .bell{border:0;border-radius:999px;background:#174d40;color:#fff;padding:12px 16px;box-shadow:0 6px 24px #102e2833;font-weight:800;cursor:pointer}
