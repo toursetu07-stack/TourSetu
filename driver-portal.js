@@ -62,7 +62,8 @@ const url=cfg.url||'',key=cfg.publishableKey||'';
 const $=id=>document.getElementById(id);
 const msg=(id,s)=>{$(id).textContent=s||''};
 if(!window.supabase||!url||!key){msg('auth-message','TourSetu secure connection is not configured. Please contact support.');return;}
-const db=window.supabase.createClient(url,key);\nwindow.__toursetuSupabaseClient=db;
+const db=window.supabase.createClient(url,key);
+window.__toursetuSupabaseClient=db;
 let mode='register';
 let editingVehicleId=null;
 let currentDriverProfile=null;
