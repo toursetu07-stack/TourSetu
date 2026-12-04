@@ -114,25 +114,7 @@ function getClient() {
     return _supabase;
 }
 
-/* ============================================================
-   🔔 TOURSETU PUSH NOTIFICATIONS
-   OneSignal maps the authenticated Supabase user id to the
-   OneSignal external_id alias. The provider then delivers the
-   notification even when this website is not open in a tab.
-   ============================================================ */
-window.identifyOneSignalUser = function(userId) {
-    if (!userId) return;
-    window.__toursetuPendingOneSignalUserId = String(userId);
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-            await OneSignal.login(String(userId));
-        } catch (error) {
-            console.warn("OneSignal login failed:", error);
-        }
-    });
-};
-
+/* OneSignal identity is managed by onesignal-auth-fix.js after SDK initialization. */
 window.sendTourSetuBookingNotification = async function(bookingId, bookingType) {
     if (!bookingId || !bookingType) return;
     try {
