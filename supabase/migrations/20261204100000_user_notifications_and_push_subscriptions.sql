@@ -44,3 +44,18 @@ using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)
 revoke insert, delete on public.user_notifications from authenticated;
 grant all on public.user_notifications to service_role;
 grant all on public.user_push_subscriptions to service_role;
+
+-- Enable realtime delivery for the authenticated inbox when the publication exists.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'user_notifications'
+     ) then
+    execute 'alter publication supabase_realtime add table public.user_notifications';
+  end if;
+end;
+$$;
