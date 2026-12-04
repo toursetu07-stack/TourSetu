@@ -2917,7 +2917,7 @@ window.confirmHotelCancellation =
 
         const finalConfirm = confirm(
             "Cancellation confirmation:\n\n" +
-            "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\\n\\n" +
+            "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\n\n" +
             "Do you want to continue?"
         );
 
@@ -15663,7 +15663,7 @@ function openTaxiBookingForm(vehicle){
         try{
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
-            if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').trim();
+            if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').replace(/\\D/g,'').slice(0,10);
             const pickupTime24=pickupTimeInput.value,pickupTime=pickupTime24;
             if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime24)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
             if(!/^[6-9]\d{9}$/.test(contactField.input.value.trim()))throw new Error('Enter a valid 10-digit mobile number.');
