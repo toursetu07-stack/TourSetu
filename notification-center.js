@@ -37,21 +37,27 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.TourSetuNotificationCenter={refresh,enable,deny};
 })();
 
-// The root worker requests cleanup of registrations from the retired push SDK.
+// Remove registrations from the retired push SDK both on page load and when
+// the root worker announces its activation.
+const cleanupRetiredPushWorkers = async () => {
+  const retiredWorkerName = String.fromCharCode(79,110,101,83,105,103,110,97,108,83,68,75,87,111,114,107,101,114);
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.filter(registration => {
+      const workers = [registration.active, registration.waiting, registration.installing].filter(Boolean);
+      return workers.some(worker => worker.scriptURL.toLowerCase().includes(retiredWorkerName.toLowerCase()));
+    }).map(registration => registration.unregister()));
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames.filter(name => name.toLowerCase().includes(retiredWorkerName.toLowerCase())).map(name => caches.delete(name)));
+  } catch (error) {
+    console.warn('Retired service-worker cleanup was deferred:', error);
+  }
+};
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('message', async event => {
-    if (event.data?.type !== 'TOURSETU_CLEANUP_RETIRED_WORKERS') return;
-    const retiredWorkerName = String.fromCharCode(79,110,101,83,105,103,110,97,108,83,68,75,87,111,114,107,101,114);
-    try {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.filter(registration => {
-        const workers = [registration.active, registration.waiting, registration.installing].filter(Boolean);
-        return workers.some(worker => worker.scriptURL.toLowerCase().includes(retiredWorkerName.toLowerCase()));
-      }).map(registration => registration.unregister()));
-      const cacheNames = await caches.keys();
-      await Promise.all(cacheNames.filter(name => name.toLowerCase().includes(retiredWorkerName.toLowerCase())).map(name => caches.delete(name)));
-    } catch (error) {
-      console.warn('Retired service-worker cleanup was deferred:', error);
+  void cleanupRetiredPushWorkers();
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'TOURSETU_CLEANUP_RETIRED_WORKERS') {
+      void cleanupRetiredPushWorkers();
     }
   });
 }
