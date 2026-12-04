@@ -48,7 +48,9 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Missing preference rows preserve legacy subscribers; an explicit deny is fail-closed.
+    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+
+    // Native push requires explicit per-user consent.
     const isPushAllowed = async (recipientId: string) => {
       const { data: preference, error } = await admin
         .from("user_push_preferences")
@@ -56,7 +58,37 @@ Deno.serve(async (req) => {
         .eq("user_id", recipientId)
         .maybeSingle();
       if (error) throw new Error("Could not verify recipient push preference.");
-      return preference?.consent_status !== "denied";
+      return preference?.consent_status === "enabled";
+    };
+
+    const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>) => {
+      const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
+        .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
+      if (error) throw new Error("Could not load native push subscriptions.");
+      const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
+      const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+            JSON.stringify(payload),
+            { TTL: 86400 }
+          );
+          return "sent";
+        } catch (error) {
+          const statusCode = Number((error as any)?.statusCode || 0);
+          if (statusCode === 404 || statusCode === 410) {
+            await admin.from("user_push_subscriptions").delete().eq("id", row.id);
+            return "expired";
+          }
+          console.warn("Native Web Push delivery failed:", statusCode, error);
+          return "failed";
+        }
+      }));
+      return {
+        sent: outcomes.filter((item) => item.status === "fulfilled" && item.value === "sent").length,
+        expired: outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length,
+        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length
+      };
     };
 
     const body = await req.json();
