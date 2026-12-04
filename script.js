@@ -174,9 +174,9 @@ function agencyPartnerTermsHtml() {
         '<h3>3. Vehicle Breakdown & Emergency Backup</h3>' +
         '<p>In the event of a mechanical breakdown, accident, or delay during a tour, the operator is legally obligated to provide a replacement commercial vehicle of equal or higher capacity within a reasonable timeframe.</p>' +
         '<h3>4. Payout Settlement & Commission</h3>' +
-        '<p>Payouts for completed trips will be processed to the operator\'s registered business bank account after deduction of the agreed TourSetu platform commission fee, subject to successful customer check-in and service delivery.</p>' +
+        '<p>The operator receives 100% of the approved vendor base price directly from the customer at trip start. The customer pays TourSetu’s 15% platform commission separately online via UPI to confirm the booking.</p>' +
         '<h3>5. Platform Commission & Transaction Fees</h3>' +
-        '<p>Operator confirms that it is ready to pay <strong>15% TourSetu platform commission</strong> from the total package price for bookings generated through the TourSetu marketplace. The vendor receives 100% of the approved base price directly from the customer at trip start. The 15% TourSetu platform commission is paid separately online via UPI to confirm the booking. If the booking came through a referral, the referral reward is paid from TourSetu\'s platform commission.</p>' +
+        '<p>The customer pays <strong>15% TourSetu platform commission</strong> on top of the approved vendor base price. The vendor receives 100% of the approved base price directly from the customer at trip start. The 15% commission is paid separately online via UPI to confirm the booking. If the booking came through a referral, the referral reward is paid from TourSetu\\'s platform commission.</p>' +
         '<h3>6. Customer Respect, Conduct & Service-Failure Penalty</h3>' +
         '<p>The Operator is responsible for the conduct of its drivers, guides, coordinators, staff, and any other personnel assigned to a TourSetu booking. Fighting, abusive language, threats, harassment, intimidation, deliberate disrespect, or other serious misconduct toward a customer is strictly prohibited.</p>' +
         '<p>If a customer complaint regarding such misconduct is reported and, after TourSetu review of the available evidence and circumstances, the complaint is found to be substantiated, the Operator will receive <strong>only 20% of the applicable booking amount as the Operator settlement/commission for that affected booking, and 80% of the booking amount will be refunded to the customer</strong>. This remedy is in addition to any further account action that may be appropriate under TourSetu policies.</p>' +
@@ -2540,7 +2540,7 @@ window.calculateHotelTotalPrice = function(pricePerNight, maxAvailableRooms) {
     const commission = Math.round(base * 0.15 * 100) / 100;
     const total = base + commission;
     const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-    display.textContent = 'Hotel Base Price (100%): ' + money(base) + '\\nTourSetu Platform Commission (+15%): + ' + money(commission) + '\\nEstimated Customer Total: ' + money(total) + '\\nHotel base payable directly at check-in; commission payable online via UPI.';
+    display.textContent = 'Hotel Base Price (100%): ' + money(base) + '\nTourSetu Platform Commission (+15%): + ' + money(commission) + '\nEstimated Customer Total: ' + money(total) + '\nHotel base payable directly at check-in; commission payable online via UPI.';
 };
 
 /* Customer-facing hotel request confirmation: shown only after the insert is verified. */
@@ -15648,7 +15648,7 @@ function openTaxiBookingForm(vehicle){
     const fare=document.createElement('section');fare.style.cssText='padding:16px 18px;border:1px solid #cce9dc;border-radius:15px;background:#f0fbf5;display:grid;gap:5px;';
     const listedCommission=Math.round(listedTripPrice*.15*100)/100,listedTotal=listedTripPrice+listedCommission;
     const fareLabel=document.createElement('span');fareLabel.textContent='LIVE ESTIMATED PRICE BREAKDOWN';fareLabel.style.cssText='font-size:12px;font-weight:800;color:#39745b;text-transform:uppercase;letter-spacing:.5px;';
-    const fareAmount=document.createElement('strong');fareAmount.textContent=listedTripPrice>0?'Driver Base Price (100%): ₹'+listedTripPrice.toLocaleString('en-IN')+'\\nTourSetu Platform Commission (+15%): + ₹'+listedCommission.toLocaleString('en-IN')+'\\nEstimated Customer Total: ₹'+listedTotal.toLocaleString('en-IN'):'Listed trip price unavailable';fareAmount.style.cssText='font-size:16px;line-height:1.8;white-space:pre-line;color:#126b50;font-weight:850;';
+    const fareAmount=document.createElement('strong');fareAmount.textContent=listedTripPrice>0?'Driver Base Price (100%): ₹'+listedTripPrice.toLocaleString('en-IN')+'\nTourSetu Platform Commission (+15%): + ₹'+listedCommission.toLocaleString('en-IN')+'\nEstimated Customer Total: ₹'+listedTotal.toLocaleString('en-IN'):'Listed trip price unavailable';fareAmount.style.cssText='font-size:16px;line-height:1.8;white-space:pre-line;color:#126b50;font-weight:850;';
     const fareNote=document.createElement('span');fareNote.textContent='Driver receives 100% of the listed base price directly at pickup / trip start. TourSetu’s 15% commission is paid upfront by UPI after the driver approves the request. Customer contact remains private until the 15% commission UTR is verified.';fareNote.style.cssText='font-size:12px;line-height:1.5;color:#527565;';
     fare.append(fareLabel,fareAmount,fareNote);
     const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding-top:2px;';
@@ -15663,7 +15663,7 @@ function openTaxiBookingForm(vehicle){
         try{
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
-            if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').replace(/\\D/g,'').slice(0,10);
+            if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').replace(/\D/g,'').slice(0,10);
             const pickupTime24=pickupTimeInput.value,pickupTime=pickupTime24;
             if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime24)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
             if(!/^[6-9]\d{9}$/.test(contactField.input.value.trim()))throw new Error('Enter a valid 10-digit mobile number.');
