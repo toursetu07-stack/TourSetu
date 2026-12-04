@@ -97,6 +97,7 @@
       utr_verification_note:note
     }).eq('id',id).eq('manual_upi_status','pending_verification');
     if(error){status('Verification failed: '+error.message);return;}
+    if(decision==='paid'){const {error:notifyError}=await client.functions.invoke('send-booking-notification',{body:{action:'payment_confirmed',booking_type:'hotel',booking_id:id}});if(notifyError)console.warn('Hotel commission payment notification deferred:',notifyError.message);}
     await refresh();
   }
   document.addEventListener('click',event=>{

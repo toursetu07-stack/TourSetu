@@ -256,6 +256,7 @@
       verify.disabled=true;
       const {error}=await client.from('agency_package_bookings').update({payment_status:verify.dataset.verify,verification_note:verify.dataset.verify==='rejected'?'UTR rejected by admin':null}).eq('id',b.id).eq('payment_status','pending_verification');
       if(error){msg('Verification failed: '+error.message,true);verify.disabled=false;return;}
+      if(verify.dataset.verify==='confirmed'){const {error:notifyError}=await client.functions.invoke('send-booking-notification',{body:{action:'payment_confirmed',booking_type:'agency',booking_id:b.id}});if(notifyError)console.warn('Agency commission payment notification deferred:',notifyError.message);}
       msg('UTR decision saved and audit logged by the database.');await refresh();return;
     }
     const customer=e.target.closest('[data-wa-customer]');const vendor=e.target.closest('[data-wa-vendor]');
