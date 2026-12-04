@@ -46,6 +46,17 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    // Missing preference rows preserve legacy subscribers; an explicit deny is fail-closed.
+    const isPushAllowed = async (recipientId: string) => {
+      const { data: preference, error } = await admin
+        .from("user_push_preferences")
+        .select("consent_status")
+        .eq("user_id", recipientId)
+        .maybeSingle();
+      if (error) throw new Error("Could not verify recipient push preference.");
+      return preference?.consent_status !== "denied";
+    };
+
     const body = await req.json();
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
@@ -106,6 +117,9 @@ Deno.serve(async (req) => {
         payload: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
       }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
       if (inboxError) return json({ error: "Could not save booking decision notification." }, 500);
+      if (!(await isPushAllowed(customerId))) {
+        return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
+      }
       const push = await fetch("https://onesignal.com/api/v1/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Basic ${oneSignalRestApiKey}` },
@@ -205,6 +219,9 @@ Deno.serve(async (req) => {
       return json({ error: "Could not save booking notification." }, 500);
     }
 
+    if (!(await isPushAllowed(targetUserId))) {
+      return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
+    }
     const oneSignalResponse = await fetch("https://onesignal.com/api/v1/notifications", {
       method: "POST",
       headers: {
