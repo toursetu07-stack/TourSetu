@@ -2915,7 +2915,7 @@ window.confirmHotelCancellation =
         const finalConfirm = confirm(
             "Cancellation confirmation:\n\n" +
             "15% TourSetu Platform Commission, which is non-refundable once the booking is confirmed " +
-            "will be deducted from the total refund.\n\n" +
+            "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\n\n" +
             "Do you want to continue?"
         );
 
@@ -15663,7 +15663,7 @@ function openTaxiBookingForm(vehicle){
             if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').trim();
             const pickupTime24=pickupTimeInput.value,pickupTime=pickupTime24;
             if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime24)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
-            if(!/^[+0-9()\s-]{7,20}$/.test(contactField.input.value.trim())||contactField.input.value.replace(/\D/g,'').length<7)throw new Error('Enter a valid contact number for this booking.');
+            if(!/^[6-9]\d{9}$/.test(contactField.input.value.trim()))throw new Error('Enter a valid 10-digit mobile number.');
             if(fixedPackagePrice<=0&&perKmRate<=0)throw new Error('This driver has not configured a valid fare yet. Please choose another taxi.');
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:dateField.input.value+'T'+pickupTime24,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
             const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
