@@ -2438,14 +2438,14 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     customerPhoneInput.type = 'tel';
     customerPhoneInput.id = 'modal-customer-phone';
     customerPhoneInput.name = 'customer_phone';
-    customerPhoneInput.inputMode = 'tel';
+    customerPhoneInput.inputMode = 'numeric';
     customerPhoneInput.autocomplete = 'tel';
     customerPhoneInput.maxLength = 10;
     customerPhoneInput.inputMode = 'numeric';
     customerPhoneInput.placeholder = 'Enter 10-digit mobile number';
-    customerPhoneInput.addEventListener('input', () => { customerPhoneInput.value = customerPhoneInput.value.replace(/\\D/g, '').slice(0, 10); });
+    customerPhoneInput.addEventListener('input', () => { customerPhoneInput.value = customerPhoneInput.value.replace(/\D/g, '').slice(0, 10); });
     customerPhoneInput.required = true;
-    customerPhoneInput.placeholder = 'Enter mobile number';
+    customerPhoneInput.placeholder = 'Enter 10-digit mobile number';
     customerPhoneInput.style.cssText = 'width:100%;box-sizing:border-box;padding:11px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:14px;';
     customerPhoneWrap.append(customerPhoneLabel, customerPhoneInput);
 
@@ -2453,7 +2453,7 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     totalBox.style.cssText = 'margin:15px 0;padding:14px 15px;background:#173b32;color:#fff;border-radius:10px;display:grid;gap:8px;';
     const totalLabel = document.createElement('span');
     totalLabel.textContent = 'LIVE ESTIMATED PRICE BREAKDOWN';
-    totalLabel.style.cssText = 'font-size:13px;color:#34495e;font-weight:bold;';
+    totalLabel.style.cssText = 'font-size:13px;color:#d8eee4;font-weight:bold;';
     const totalDisplay = document.createElement('div');
     totalDisplay.id = 'modal-total-price-display';
     totalDisplay.style.cssText = 'font-size:13px;font-weight:750;color:#fff;line-height:1.8;white-space:pre-line;';
@@ -3030,9 +3030,7 @@ window.confirmHotelCancellation =
             const cancellationMessage =
                 "Customer cancelled this Registered Hotel booking. " +
                 "Cancellation & Refund Policy accepted. " +
-                "A 15% TourSetu Platform Commission " +
-                "15% TourSetu Platform Commission, non-refundable once the booking is confirmed " +
-                "will be deducted from the total refund.";
+                "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.";
 
 
             /* ========================================================
@@ -15624,11 +15622,15 @@ function openTaxiBookingForm(vehicle){
     const sectionTitle=document.createElement('div');sectionTitle.textContent='Journey details';sectionTitle.style.cssText='font-size:14px;font-weight:850;color:#263b4a;';
     const field=(label,type,placeholder)=>{const wrap=document.createElement('label');wrap.textContent=label;wrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';const input=document.createElement('input');input.type=type;input.placeholder=placeholder||'';input.required=true;input.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;outline-color:#0f8b68;';wrap.appendChild(input);return {wrap,input};};
     const pickupField=field('Exact Pickup Location / Landmark','text','Railway Station, ISBT, hotel name or full address'),dropField=field('Drop address','text','Enter destination'),dateField=field('Pickup date','date',''),contactField=field('10-Digit Mobile Number (private until UTR verification)','tel','Enter 10-digit mobile number');
-    contactField.input.inputMode='numeric';contactField.input.maxLength=10;contactField.input.autocomplete='tel';contactField.input.addEventListener('input',()=>{contactField.input.value=contactField.input.value.replace(/\\D/g,'').slice(0,10);});
+    contactField.input.inputMode='numeric';contactField.input.maxLength=10;contactField.input.autocomplete='tel';contactField.input.addEventListener('input',()=>{contactField.input.value=contactField.input.value.replace(/\D/g,'').slice(0,10);});
     dateField.input.min=new Date().toISOString().slice(0,10);
     const timeWrap=document.createElement('label');timeWrap.textContent='Preferred Pickup Time';timeWrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';
     const pickupTimeInput=document.createElement('input');pickupTimeInput.type='time';pickupTimeInput.required=true;pickupTimeInput.setAttribute('aria-label','Preferred pickup time');pickupTimeInput.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;';
     timeWrap.appendChild(pickupTimeInput);
+    const policyLabel=document.createElement('label');policyLabel.style.cssText='display:flex;align-items:flex-start;gap:10px;padding:12px;background:#fff8ef;border:1px solid #f3d3a6;border-radius:10px;color:#34495a;font-size:12px;line-height:1.5;cursor:pointer;';
+    const policyCheck=document.createElement('input');policyCheck.type='checkbox';policyCheck.required=true;policyCheck.style.cssText='width:18px;height:18px;flex:0 0 18px;margin-top:1px;';
+    const policyText=document.createElement('span');policyText.textContent='I agree to the Cancellation & Refund Policy. I understand that the 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.';
+    policyLabel.append(policyCheck,policyText);
     const fare=document.createElement('section');fare.style.cssText='padding:16px 18px;border:1px solid #cce9dc;border-radius:15px;background:#f0fbf5;display:grid;gap:5px;';
     const listedCommission=Math.round(listedTripPrice*.15*100)/100,listedTotal=listedTripPrice+listedCommission;
     const fareLabel=document.createElement('span');fareLabel.textContent='LIVE ESTIMATED PRICE BREAKDOWN';fareLabel.style.cssText='font-size:12px;font-weight:800;color:#39745b;text-transform:uppercase;letter-spacing:.5px;';
@@ -15639,11 +15641,11 @@ function openTaxiBookingForm(vehicle){
     const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='min-height:46px;padding:11px 18px;border:1px solid #dce4ea;border-radius:11px;background:#f7f9fb;color:#34495a;font-weight:750;cursor:pointer;';cancel.addEventListener('click',()=>overlay.remove());
     const submit=document.createElement('button');submit.type='submit';submit.textContent='Send Taxi Request';submit.style.cssText='min-height:46px;padding:11px 22px;border:0;border-radius:11px;background:linear-gradient(135deg,#087f5b,#0b9a70);color:#fff;font-weight:850;box-shadow:0 7px 18px rgba(8,127,91,.22);cursor:pointer;';
     buttons.append(cancel,submit);
-    panel.append(heading,summary,divider(),sectionTitle,pickupField.wrap,dropField.wrap,dateField.wrap,contactField.wrap,timeWrap,fare,buttons);
+    panel.append(heading,summary,divider(),sectionTitle,pickupField.wrap,dropField.wrap,dateField.wrap,contactField.wrap,timeWrap,policyLabel,fare,buttons);
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
     panel.addEventListener('submit',async event=>{
-        event.preventDefault();submit.disabled=true;submit.textContent='Sending…';
+        event.preventDefault();if(!policyCheck.checked){alert('Please accept the Cancellation & Refund Policy.');return;}submit.disabled=true;submit.textContent='Sending…';
         try{
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
