@@ -226,6 +226,7 @@ async function decide(id,status,driverPhone){
  const {data}=await db.auth.getUser();await loadRequests(data.user.id);
 }
 function subscribeDriverRequests(uid){
+ window.TourSetuRefreshDriverRequests=loadRequests;
  if(driverRealtimeChannel)db.removeChannel(driverRealtimeChannel);
  driverRealtimeChannel=db.channel('driver-requests-'+uid)
   .on('postgres_changes',{event:'*',schema:'public',table:'driver_service_requests',filter:'driver_id=eq.'+uid},()=>{void loadRequests(uid).catch(e=>console.error('Taxi request sync failed',e));})
