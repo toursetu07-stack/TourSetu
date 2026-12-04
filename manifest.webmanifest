@@ -1,0 +1,9 @@
+{
+  "name": "TourSetu",
+  "short_name": "TourSetu",
+  "start_url": "/signin",
+  "display": "standalone",
+  "background_color": "#f6f7f6",
+  "theme_color": "#174d40",
+  "icons": []
+}
