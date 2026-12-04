@@ -114,25 +114,7 @@ function getClient() {
     return _supabase;
 }
 
-/* ============================================================
-   🔔 TOURSETU PUSH NOTIFICATIONS
-   OneSignal maps the authenticated Supabase user id to the
-   OneSignal external_id alias. The provider then delivers the
-   notification even when this website is not open in a tab.
-   ============================================================ */
-window.identifyOneSignalUser = function(userId) {
-    if (!userId) return;
-    window.__toursetuPendingOneSignalUserId = String(userId);
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    window.OneSignalDeferred.push(async function(OneSignal) {
-        try {
-            await OneSignal.login(String(userId));
-        } catch (error) {
-            console.warn("OneSignal login failed:", error);
-        }
-    });
-};
-
+/* OneSignal identity is managed by onesignal-auth-fix.js after SDK initialization. */
 window.sendTourSetuBookingNotification = async function(bookingId, bookingType) {
     if (!bookingId || !bookingType) return;
     try {
@@ -738,6 +720,7 @@ window.mountDashboardUtilityMenu = function(role) {
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'referral\')" style="width:100%;text-align:left;padding:14px;background:#fff3e0;border:1px solid #ffd39b;font-weight:800;box-sizing:border-box;cursor:pointer;">🔗 Referral Program & Commission Flow</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'terms\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">📄 Terms & Conditions</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'privacy\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">🔒 Privacy Policy</button>' +
+        '<div id="toursetu-push-preferences"></div>' +
         '</div></div>';
     document.body.appendChild(root);
 };

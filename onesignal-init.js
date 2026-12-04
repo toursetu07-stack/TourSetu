@@ -19,9 +19,9 @@
         serviceWorkerParam: {
           scope: location.pathname.startsWith("/TourSetu/") ? "/TourSetu/" : "/"
         },
-        notifyButton: { enable: true }
       });
 
+      window.__toursetuOneSignal = OneSignal;
       window.__toursetuOneSignalReady = true;
       window.dispatchEvent(new Event('toursetu-onesignal-ready'));
     } catch (error) {
