@@ -50,6 +50,75 @@ Deno.serve(async (req) => {
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
 
+    if (body?.action === "decision") {
+      if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
+        return json({ error: "A valid booking_id and booking_type are required" }, 400);
+      }
+      let bookingStatus = "";
+      let customerId = "";
+      let vendorId = "";
+      let title = "";
+      let message = "";
+      let targetUrl = `${appUrl}/signin`;
+      if (bookingType === "agency") {
+        const { data: booking, error } = await admin.from("bookings")
+          .select("id,customer_id,agency_id,status,package_title").eq("id", bookingId).single();
+        if (error || !booking) return json({ error: "Booking not found" }, 404);
+        customerId = String(booking.customer_id || "");
+        vendorId = String(booking.agency_id || "");
+        bookingStatus = String(booking.status || "").toLowerCase();
+        targetUrl = `${appUrl}/signin?tab=customer-bookings`;
+        message = `Your request for ${booking.package_title || "the agency package"} was `;
+      } else if (bookingType === "hotel") {
+        const { data: booking, error } = await admin.from("hotel_bookings")
+          .select("id,customer_id,room_category_id,hotel_name,booking_status").eq("id", bookingId).single();
+        if (error || !booking) return json({ error: "Hotel booking not found" }, 404);
+        const { data: category } = await admin.from("room_categories").select("hotel_id").eq("id", booking.room_category_id).single();
+        const { data: hotel } = await admin.from("hotels").select("owner_id").eq("hotel_id", category?.hotel_id).single();
+        customerId = String(booking.customer_id || "");
+        vendorId = String(hotel?.owner_id || "");
+        bookingStatus = String(booking.booking_status || "").toLowerCase();
+        targetUrl = `${appUrl}/signin?tab=customer-bookings`;
+        message = `Your stay request at ${booking.hotel_name || "the hotel"} was `;
+      } else {
+        const { data: booking, error } = await admin.from("driver_service_requests")
+          .select("id,customer_id,driver_id,status,trip_details").eq("id", bookingId).single();
+        if (error || !booking) return json({ error: "Taxi booking request not found" }, 404);
+        customerId = String(booking.customer_id || "");
+        vendorId = String(booking.driver_id || "");
+        bookingStatus = String(booking.status || "").toLowerCase();
+        targetUrl = `${appUrl}/signin?tab=customer-bookings`;
+        const trip = booking.trip_details && typeof booking.trip_details === "object" ? booking.trip_details : {};
+        message = `Your taxi request${trip.tour_destination ? " to " + trip.tour_destination : ""} was `;
+      }
+      if (!customerId || vendorId !== callerId) return json({ error: "Forbidden" }, 403);
+      const approved = ["confirmed", "approved", "accepted"].includes(bookingStatus);
+      const denied = ["rejected", "denied", "declined"].includes(bookingStatus);
+      if (!approved && !denied) return json({ error: "Booking is not in a final decision state" }, 409);
+      title = approved ? "✅ Booking Request Approved" : "Booking Request Declined";
+      message += approved
+        ? "approved. Please complete the 15% TourSetu platform commission UPI payment to continue."
+        : "declined by the service provider.";
+      const eventKey = `booking_decision:${bookingType}:${bookingId}:${bookingStatus}`;
+      const { error: inboxError } = await admin.from("user_notifications").upsert({
+        user_id: customerId, event_key: eventKey, title, body: message,
+        target_url: targetUrl,
+        payload: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
+      }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
+      if (inboxError) return json({ error: "Could not save booking decision notification." }, 500);
+      const push = await fetch("https://onesignal.com/api/v1/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Basic ${oneSignalRestApiKey}` },
+        body: JSON.stringify({
+          app_id: oneSignalAppId, include_aliases: { external_id: [customerId] }, target_channel: "push",
+          headings: { en: title }, contents: { en: message }, web_url: targetUrl,
+          data: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
+        })
+      });
+      const pushData = await push.json().catch(() => ({}));
+      return json({ success: true, in_app_saved: true, push_sent: push.ok && Boolean(pushData?.id) });
+    }
+
     if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
       return json({ error: "booking_id and booking_type are required" }, 400);
     }
