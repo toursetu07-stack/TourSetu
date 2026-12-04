@@ -154,6 +154,21 @@ window.sendTourSetuBookingNotification = async function(bookingId, bookingType) 
         console.warn("Booking push notification exception:", error);
     }
 };
+window.sendTourSetuBookingDecisionNotification = async function(bookingId, bookingType) {
+    if (!bookingId || !bookingType) return;
+    try {
+        const client = getClient();
+        if (!client) return;
+        const { data, error } = await client.functions.invoke('send-booking-notification', {
+            body: { action: 'decision', booking_id: String(bookingId), booking_type: String(bookingType) }
+        });
+        if (error) console.warn('Booking decision notification failed:', error);
+        else console.log('🔔 Booking decision notification:', data);
+    } catch (error) {
+        console.warn('Booking decision notification exception:', error);
+    }
+};
+
 
 
 /* =========================================================================
@@ -6848,6 +6863,7 @@ window.processStatusUpdate = async function(bookingId, newStatus, customerId, pa
         if (!Array.isArray(result.data) || result.data.length !== 1 || result.data[0].status !== newStatus) {
             throw new Error('Booking was not updated. It may no longer be awaiting approval.');
         }
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'agency');
         if (newStatus === 'approved') sendPushNotification(customerId, 'Booking Approved! ✅', 'Your trip for ' + String(packageTitle || 'your package') + ' has been approved after vehicle, driver and permit details were submitted.');
         else sendPushNotification(customerId, 'Booking Update', 'Your booking request for ' + String(packageTitle || 'your package') + ' was not accepted.');
         window.closeActionModal();
@@ -9817,6 +9833,7 @@ window.approveCustomerHotelBooking = async function(bookingId) {
         });
 
         if (error) throw error;
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
         alert(
             "✅ Request approved successfully.\n\n" +
@@ -9896,6 +9913,7 @@ window.denyCustomerHotelBooking = async function(bookingId) {
             .eq('id', bookingId);
 
         if (error) throw error;
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
         alert(
             "❌ Request denied.\n\n" +
@@ -15722,8 +15740,9 @@ function openTaxiBookingForm(vehicle){
             if(!/^[+0-9()\s-]{7,20}$/.test(contactField.input.value.trim())||contactField.input.value.replace(/\D/g,'').length<7)throw new Error('Enter a valid contact number for this booking.');
             if(fixedPackagePrice<=0&&perKmRate<=0)throw new Error('This driver has not configured a valid fare yet. Please choose another taxi.');
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:dateField.input.value+'T'+pickupTime24,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
-            const {error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails});
+            const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
             if(error)throw error;
+            if(createdTaxiRequest?.id)void window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver');
             overlay.remove();alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
             const taxiRadio=document.querySelector('input[name="search-type"][value="taxi"]');if(taxiRadio)taxiRadio.checked=true;await window.renderCustomerRequests();
         }catch(e){alert(e.message||'Unable to send taxi request.');submit.disabled=false;submit.textContent='Send Taxi Request';}
