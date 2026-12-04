@@ -57,6 +57,7 @@
   b.disabled=true;
   const {error}=await db.rpc('verify_driver_service_request_utr',{p_request_id:r.id,p_decision:decision,p_note:note});
   if(error){status('UTR verification failed: '+error.message);b.disabled=false;return;}
+  if(decision==='paid'){const {error:notifyError}=await db.functions.invoke('send-booking-notification',{body:{action:'payment_confirmed',booking_type:'driver',booking_id:r.id}});if(notifyError)console.warn('Taxi commission payment notification deferred:',notifyError.message);}
   status('Taxi UTR '+decision+'. Contact reveal follows verified payment only.');await refresh();
  });
  $('taxi-admin-refresh')?.addEventListener('click',refresh);
