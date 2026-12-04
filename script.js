@@ -154,6 +154,21 @@ window.sendTourSetuBookingNotification = async function(bookingId, bookingType) 
         console.warn("Booking push notification exception:", error);
     }
 };
+window.sendTourSetuBookingDecisionNotification = async function(bookingId, bookingType) {
+    if (!bookingId || !bookingType) return;
+    try {
+        const client = getClient();
+        if (!client) return;
+        const { data, error } = await client.functions.invoke('send-booking-notification', {
+            body: { action: 'decision', booking_id: String(bookingId), booking_type: String(bookingType) }
+        });
+        if (error) console.warn('Booking decision notification failed:', error);
+        else console.log('🔔 Booking decision notification:', data);
+    } catch (error) {
+        console.warn('Booking decision notification exception:', error);
+    }
+};
+
 
 
 /* =========================================================================
@@ -9817,6 +9832,7 @@ window.approveCustomerHotelBooking = async function(bookingId) {
         });
 
         if (error) throw error;
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
         alert(
             "✅ Request approved successfully.\n\n" +
@@ -9896,6 +9912,7 @@ window.denyCustomerHotelBooking = async function(bookingId) {
             .eq('id', bookingId);
 
         if (error) throw error;
+        void window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
         alert(
             "❌ Request denied.\n\n" +
