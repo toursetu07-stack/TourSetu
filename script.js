@@ -2426,7 +2426,15 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     qtyInput.style.cssText = 'width:100%;padding:8px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:15px;font-weight:bold;box-sizing:border-box;';
     qtyInput.addEventListener('input', () => window.calculateHotelTotalPrice(pricePerNight, maxAvailableRooms));
     qtyWrap.append(qtyLabel, qtyInput);
-    formGrid.append(priceWrap, qtyWrap);
+    const guestWrap = document.createElement('div');
+    const guestLabel = document.createElement('label');
+    guestLabel.textContent = 'GUESTS';
+    guestLabel.style.cssText = 'display:block;font-size:11px;font-weight:bold;color:#636e72;margin-bottom:5px;';
+    const guestInput = document.createElement('input');
+    guestInput.type = 'number'; guestInput.id = 'modal-guest-count'; guestInput.min = '1'; guestInput.max = String(Math.max(1, safeMaxRooms * 4)); guestInput.value = '1'; guestInput.required = true;
+    guestInput.style.cssText = 'width:100%;padding:8px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:15px;font-weight:bold;box-sizing:border-box;';
+    guestWrap.append(guestLabel, guestInput);
+    formGrid.append(priceWrap, qtyWrap, guestWrap);
 
     const customerPhoneWrap = document.createElement('div');
     customerPhoneWrap.style.cssText = 'display:grid;gap:6px;margin:0 0 15px;';
@@ -2612,6 +2620,8 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
     const checkInInput = document.getElementById('modal-checkin-date');
     const checkOutInput = document.getElementById('modal-checkout-date');
     const customerPhoneInput = document.getElementById('modal-customer-phone');
+    const guestInput = document.getElementById('modal-guest-count');
+    const guestCount = Math.max(1, Number.parseInt(guestInput?.value, 10) || 1);
     const customerPhone = String(customerPhoneInput?.value || '').trim();
     const customerPhoneDigits = customerPhone.replace(/\D/g, '');
 
@@ -2680,6 +2690,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
             check_out_date: checkOut,
 
             rooms_booked: qty,
+            guests_count: guestCount,
 
             price_per_night: safePricePerNight,
             total_nights: nights,
