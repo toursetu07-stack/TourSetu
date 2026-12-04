@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,12 +24,13 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const oneSignalAppId = "1d58b571-868b-4b5b-b370-cd417cac6c28";
-    const oneSignalRestApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY");
+    const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
+    const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
+    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:toursetu07@gmail.com";
     const requestOrigin = req.headers.get("origin") || "";
     const appUrl = (Deno.env.get("TOURSETU_APP_URL") || requestOrigin || "https://toursetu.in").replace(/\/$/, "");
 
-    if (!supabaseUrl || !anonKey || !serviceRoleKey || !oneSignalRestApiKey) {
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
       console.error("Missing notification function secrets/config");
       return json({ error: "Notification service is not configured." }, 500);
     }
@@ -46,7 +48,10 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Missing preference rows preserve legacy subscribers; an explicit deny is fail-closed.
+    const webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);
+    if (webPushConfigured) webpush.setVapidDetails(vapidSubject!, vapidPublicKey!, vapidPrivateKey!);
+
+    // Native push requires explicit per-user consent.
     const isPushAllowed = async (recipientId: string) => {
       const { data: preference, error } = await admin
         .from("user_push_preferences")
@@ -54,7 +59,38 @@ Deno.serve(async (req) => {
         .eq("user_id", recipientId)
         .maybeSingle();
       if (error) throw new Error("Could not verify recipient push preference.");
-      return preference?.consent_status !== "denied";
+      return preference?.consent_status === "enabled";
+    };
+
+    const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>) => {
+      if (!webPushConfigured) return { sent: 0, expired: 0, failed: 0, skipped: "vapid_not_configured" };
+      const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
+        .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
+      if (error) { console.warn("Could not load native push subscriptions:", error); return { sent: 0, expired: 0, failed: 1 }; }
+      const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
+      const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+            JSON.stringify(payload),
+            { TTL: 86400 }
+          );
+          return "sent";
+        } catch (error) {
+          const statusCode = Number((error as any)?.statusCode || 0);
+          if (statusCode === 404 || statusCode === 410) {
+            await admin.from("user_push_subscriptions").delete().eq("id", row.id);
+            return "expired";
+          }
+          console.warn("Native Web Push delivery failed:", statusCode, error);
+          return "failed";
+        }
+      }));
+      return {
+        sent: outcomes.filter((item) => item.status === "fulfilled" && item.value === "sent").length,
+        expired: outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length,
+        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length
+      };
     };
 
     const body = await req.json();
@@ -120,17 +156,11 @@ Deno.serve(async (req) => {
       if (!(await isPushAllowed(customerId))) {
         return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
       }
-      const push = await fetch("https://onesignal.com/api/v1/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Basic ${oneSignalRestApiKey}` },
-        body: JSON.stringify({
-          app_id: oneSignalAppId, include_aliases: { external_id: [customerId] }, target_channel: "push",
-          headings: { en: title }, contents: { en: message }, web_url: targetUrl,
-          data: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
-        })
+      const delivery = await deliverWebPush(customerId, {
+        title, body: message, url: targetUrl, tag: `booking-decision-${bookingType}-${bookingId}`,
+        data: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
       });
-      const pushData = await push.json().catch(() => ({}));
-      return json({ success: true, in_app_saved: true, push_sent: push.ok && Boolean(pushData?.id) });
+      return json({ success: true, in_app_saved: true, push_sent: delivery.sent > 0, push_delivery: delivery });
     }
 
     if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
@@ -222,38 +252,11 @@ Deno.serve(async (req) => {
     if (!(await isPushAllowed(targetUserId))) {
       return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
     }
-    const oneSignalResponse = await fetch("https://onesignal.com/api/v1/notifications", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Basic ${oneSignalRestApiKey}`,
-      },
-      body: JSON.stringify({
-        app_id: oneSignalAppId,
-        include_aliases: { external_id: [targetUserId] },
-        target_channel: "push",
-        headings: { en: title },
-        contents: { en: message },
-        web_url: url,
-        data: {
-          type: "booking_request",
-          booking_type: bookingType,
-          booking_id: bookingId,
-        },
-      }),
+    const delivery = await deliverWebPush(targetUserId, {
+      title, body: message, url, tag: `booking-request-${bookingType}-${bookingId}`,
+      data: { type: "booking_request", booking_type: bookingType, booking_id: bookingId }
     });
-
-    const oneSignalData = await oneSignalResponse.json().catch(() => ({}));
-
-    if (!oneSignalResponse.ok) {
-      console.error("OneSignal API error:", oneSignalResponse.status, oneSignalData);
-      return json({ error: "Push provider rejected the notification." }, 502);
-    }
-
-    return json({
-      success: true,
-      delivered_to_subscriber: Boolean(oneSignalData?.id),
-    });
+    return json({ success: true, in_app_saved: true, delivered_to_subscriber: delivery.sent > 0, push_delivery: delivery });
   } catch (error) {
     console.error("send-booking-notification error:", error);
     return json({ error: error instanceof Error ? error.message : "Internal server error" }, 500);
