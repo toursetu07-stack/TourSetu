@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
 
-    if (!bookingId || !["agency", "hotel"].includes(bookingType)) {
+    if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
       return json({ error: "booking_id and booking_type are required" }, 400);
     }
 
@@ -59,7 +59,21 @@ Deno.serve(async (req) => {
     let message = "";
     let url = appUrl;
 
-    if (bookingType === "agency") {
+    if (bookingType === "driver") {
+      const { data: booking, error } = await admin
+        .from("driver_service_requests")
+        .select("id, customer_id, driver_id, trip_details, driver_base_amount, platform_commission_amount, customer_total_amount")
+        .eq("id", bookingId)
+        .single();
+      if (error || !booking) return json({ error: "Taxi booking request not found" }, 404);
+      if (String(booking.customer_id) !== callerId) return json({ error: "Forbidden" }, 403);
+      if (!booking.driver_id) return json({ error: "Driver recipient not found" }, 422);
+      targetUserId = String(booking.driver_id);
+      title = "🚕 New Taxi Booking Request";
+      const trip = booking.trip_details && typeof booking.trip_details === "object" ? booking.trip_details : {};
+      message = `A customer sent a taxi request${trip.starting_location ? " from " + trip.starting_location : ""}${trip.tour_destination ? " to " + trip.tour_destination : ""}.`;
+      url = `${appUrl}/driver.html?notification=booking&booking_type=driver&booking_id=${encodeURIComponent(booking.id)}`;
+    } else if (bookingType === "agency") {
       const { data: booking, error } = await admin
         .from("bookings")
         .select("id, customer_id, customer_email, customer_phone, travel_date, total_price, package_title, agency_id")
