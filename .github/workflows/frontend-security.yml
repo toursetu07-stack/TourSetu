@@ -196,18 +196,26 @@ jobs:
 
           print("OK: security headers, enforced CSP controls, and upload validation are present.")
 
-      - name: Check externalized OneSignal bootstrap
+      - name: Check native Web Push migration and legacy identity removal
         shell: python
         run: |
           from pathlib import Path
-          html = Path("index.html").read_text(encoding="utf-8")
-          init = Path("onesignal-init.js").read_text(encoding="utf-8")
-          if "<script>" in html and "OneSignal.init" in html:
-              raise SystemExit("Security regression: OneSignal initialization returned to inline HTML.")
-          for required in ["OneSignal.init", "__toursetuOneSignalReady", "OneSignalDeferred"]:
-              if required not in init:
-                  raise SystemExit(f"Security regression: missing OneSignal bootstrap control: {required}")
-          print("OK: OneSignal bootstrap is externalized.")
+          script = Path("script.js").read_text(encoding="utf-8")
+          driver_portal = Path("driver-portal.js").read_text(encoding="utf-8")
+          driver_html = Path("driver.html").read_text(encoding="utf-8")
+          notification_center = Path("notification-center.js").read_text(encoding="utf-8")
+          worker = Path("service-worker.js").read_text(encoding="utf-8")
+          for path in ["script.js", "driver-portal.js", "driver.html"]:
+              source = Path(path).read_text(encoding="utf-8")
+              if "identifyOneSignalUser" in source or "OneSignalDeferred" in source:
+                  raise SystemExit(f"Security regression: obsolete OneSignal identity hook remains in {path}.")
+          if "onesignal-init.js" in driver_html or "cdn.onesignal.com" in driver_html:
+              raise SystemExit("Security regression: legacy OneSignal SDK remains on driver page.")
+          if "pushManager.subscribe" not in notification_center or "provider: 'webpush'" not in notification_center:
+              raise SystemExit("Security regression: native Web Push subscription flow is missing.")
+          if "addEventListener('push'" not in worker and 'addEventListener("push"' not in worker:
+              raise SystemExit("Security regression: service worker push handler is missing.")
+          print("OK: native Web Push is present and obsolete OneSignal identity integration is absent.")
 
 
       - name: Check migrated agency dashboard shell
