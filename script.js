@@ -114,7 +114,6 @@ function getClient() {
     return _supabase;
 }
 
-/* OneSignal identity is managed by onesignal-auth-fix.js after SDK initialization. */
 window.sendTourSetuBookingNotification = async function(bookingId, bookingType) {
     if (!bookingId || !bookingType) return;
     try {
@@ -1198,9 +1197,6 @@ function renderVerifiedAdminPortalChoice(user) {
 async function showDashboard(user) {
     window.currentTourSetuUser = user;
     const role = await resolveTourSetuRole(user);
-    if (user?.id && typeof window.identifyOneSignalUser === 'function') {
-        window.identifyOneSignalUser(user.id);
-    }
     if(role==='admin'){
         const params = new URLSearchParams(window.location.search || '');
         const requestedNext = params.get('next');
@@ -1245,12 +1241,6 @@ async function showDashboard(user) {
 }
 
 async function handleLogout() {
-    try {
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        window.OneSignalDeferred.push(async function(OneSignal) {
-            try { await OneSignal.logout(); } catch (e) {}
-        });
-    } catch (e) {}
     try { window.location.hash = ''; sessionStorage.removeItem('toursetu_dashboard_location'); } catch (_) {}
     await getClient().auth.signOut();
     window.location.replace('/signin.html');
@@ -1838,7 +1828,6 @@ async function handleAuth(){
                 }
                 throw error;
             }
-            if(data?.user){window.identifyOneSignalUser(data.user.id);}
             await routeAuthenticatedUser(data.user);return;
         }
         const metadata={role,is_approved:role==='customer'};
@@ -8476,24 +8465,11 @@ window.executeRequestStatusUpdate = async function(requestId, newStatus) {
         document.getElementById('hotel-action-modal').style.display = 'none';
         switchHotelTab('inbox');
         
-        // Trigger OneSignal Push Notification Event
-        triggerOneSignalPush(requestId, newStatus);
     } else {
         alert("Action Error: " + error.message);
     }
 };
 
-/* ==========================================================================
-   ONESIGNAL PUSH NOTIFICATIONS TRIGGER
-   ========================================================================== */
-function triggerOneSignalPush(requestId, status) {
-    if (window.OneSignal) {
-        window.OneSignal.push(function() {
-            console.log(`[OneSignal] Notification triggered for Request ID: ${requestId} | Status: ${status}`);
-            // Push Notification Dispatch Logic via REST API or Notification Edge Function
-        });
-    }
-}
 /* =========================================
    10. SECURE NOTIFICATION SYSTEM (Cloudflare Bridge)
    ========================================= */
@@ -8515,7 +8491,7 @@ async function sendPushNotification(targetUserId, messageTitle, messageBody) {
         
         const result = await response.json();
         
-        // This confirms if the Cloudflare function successfully talked to OneSignal
+        // Report the notification bridge response for diagnostics.
         console.log("Secure Notification Status:", result);
         
         return result;
