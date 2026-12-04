@@ -90,11 +90,11 @@ Deno.serve(async (req) => {
     const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>, action: string, bookingId: string, resolvedRecipientUserIds: string[]) => {
       if (!webPushConfigured) {
         logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0);
-        return { sent: 0, expired: 0, failed: 0, skipped: "vapid_not_configured" };
+        return { sent: 0, expired: 0, failed: 0, subscriptionsFound: 0, skipped: "vapid_not_configured" };
       }
       const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
-      if (error) { console.warn("Could not load native push subscriptions:", error); logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { sent: 0, expired: 0, failed: 1 }; }
+      if (error) { console.warn("Could not load native push subscriptions:", error); logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { sent: 0, expired: 0, failed: 1, subscriptionsFound: 0 }; }
       const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
       const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
         try {
@@ -119,7 +119,8 @@ Deno.serve(async (req) => {
       return {
         sent,
         expired: outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length,
-        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length
+        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length,
+        subscriptionsFound: rows.length
       };
     };
 
@@ -129,6 +130,7 @@ Deno.serve(async (req) => {
     const bookingType = String(body?.booking_type || "").toLowerCase();
     const action = String(body?.action || "new_booking");
     console.log("notification-request", { action, bookingId, bookingType, callerId });
+    console.log("push-debug", { action, bookingId, resolvedRecipientUserIds: [], subscriptionsFound: 0, deliveredCount: 0 });
 
     if (body?.action === "test_push") {
       const allowed = await isPushAllowed(callerId);
