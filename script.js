@@ -5056,7 +5056,7 @@ window.showPackageDetails = function(pEncoded) {
     const endWrap = tourSetuCreateElement('div');
     const endLabel = tourSetuCreateElement('label', 'EXPECTED TOUR END DATE');
     tourSetuSetStyles(endLabel, 'font-size:11px;color:#666;font-weight:800;display:block;margin-bottom:6px;');
-    const endDisplay = tourSetuCreateElement('div', 'Calculating...');
+    const endDisplay = tourSetuCreateElement('div', 'Select start date');
     endDisplay.id = 'tour-end-date-display';
     tourSetuSetStyles(endDisplay, 'min-height:46px;display:flex;align-items:center;padding:0 12px;border:2px solid #2ecc71;border-radius:9px;background:#f0fff6;color:#219653;font-weight:800;box-sizing:border-box;');
     endWrap.append(endLabel, endDisplay);
@@ -5067,33 +5067,39 @@ window.showPackageDetails = function(pEncoded) {
     schedule.appendChild(scheduleNote);
     wrapper.appendChild(schedule);
 
-    window.updateTourEndDate = function(days) {
-        const input = document.getElementById('cust-travel-date');
-        const output = document.getElementById('tour-end-date-display');
-        if (!input || !output) return;
-        const parts = input.value.split('-').map(Number);
+    // Keep this calculation bound to the exact nodes created for this View Details
+    // modal. Global ID lookups can hit stale/detached content while the modal is rebuilt.
+    const updateExpectedTourEndDate = (days = tourDays) => {
+        if (!dateInput.value) dateInput.value = minStr;
+        const parts = String(dateInput.value || '').split('-').map(Number);
         if (parts.length !== 3 || parts.some(part => !Number.isInteger(part)) ||
             parts[0] < 1000 || parts[1] < 1 || parts[1] > 12 || parts[2] < 1 || parts[2] > 31) {
-            output.textContent = 'Select a valid start date';
+            endDisplay.textContent = 'Select a valid start date';
             return;
         }
         // Use UTC calendar arithmetic on date-only values to avoid timezone/DST shifts.
         const base = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
         if (base.getUTCFullYear() !== parts[0] || base.getUTCMonth() !== parts[1] - 1 || base.getUTCDate() !== parts[2]) {
-            output.textContent = 'Select a valid start date';
+            endDisplay.textContent = 'Select a valid start date';
             return;
         }
         const duration = readPositiveDurationDays(days);
         base.setUTCDate(base.getUTCDate() + duration - 1);
         const endDate = new Date(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate());
-        output.textContent = endDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        endDisplay.textContent = endDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+    window.updateExpectedTourEndDate = updateExpectedTourEndDate;
+    window.updateTourEndDate = function(days) {
+        updateExpectedTourEndDate(days);
     };
 
-    // Populate immediately when the modal opens; change events keep it in sync.
-    window.updateTourEndDate(tourDays);
-    dateInput.addEventListener('change', function() {
-        window.updateTourEndDate(tourDays);
-        if (typeof window.updateLivePrice === 'function') window.updateLivePrice();
+    // Calculate as soon as the modal content is created, and on both native date events.
+    updateExpectedTourEndDate(tourDays);
+    ['input', 'change'].forEach(eventName => {
+        dateInput.addEventListener(eventName, function() {
+            updateExpectedTourEndDate(tourDays);
+            if (typeof window.updateLivePrice === 'function') window.updateLivePrice();
+        });
     });
 
     const vehiclesSection = tourSetuCreateElement('section');
@@ -5340,7 +5346,12 @@ window.showPackageDetails = function(pEncoded) {
         void window.updatePickupDistancePreview();
     });
 
-    window.updateTourEndDate(tourDays);
+    // Re-run after the modal is attached and visible; the helper uses direct
+    // references to this modal's date controls, not a global document lookup.
+    updateExpectedTourEndDate(tourDays);
+    if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => updateExpectedTourEndDate(tourDays));
+    }
     window.updateLivePrice();
 };
 
