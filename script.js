@@ -5170,7 +5170,7 @@ window.showPackageDetails = function(pEncoded) {
         const name = tourSetuCreateElement('span', label);
         const value = tourSetuCreateElement('strong', '₹0');
         value.id = id;
-        tourSetuSetStyles(value, emphasis ? 'font-size:21px;color:#ffd08a;font-weight:900;' : 'font-size:14px;color:#fff;font-weight:800;white-space:nowrap;');
+        tourSetuSetStyles(value, emphasis ? 'font-size:21px;color:#ffd08a;font-weight:900;white-space:nowrap;' : id === 'live-base-display' ? 'font-size:1.2rem;color:#fff;font-weight:900;white-space:nowrap;' : 'font-size:.875rem;color:#c8d8d2;font-weight:650;white-space:nowrap;');
         row.append(name, value);
         return row;
     };
@@ -5200,8 +5200,9 @@ window.showPackageDetails = function(pEncoded) {
     const pickupTimeLabel = tourSetuCreateElement('label', '🕒 PREFERRED PICKUP TIME');
     pickupTimeLabel.setAttribute('for', 'cust-pickup-time');
     tourSetuSetStyles(pickupTimeLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
-    const pickupTime = tourSetuCreateElement('input'); pickupTime.type = 'time'; pickupTime.id = 'cust-pickup-time'; pickupTime.required = true;
-    tourSetuSetStyles(pickupTime, 'width:100%;padding:12px;border:1px solid #dfe6e9;border-radius:9px;box-sizing:border-box;min-height:46px;');
+    const pickupTime = tourSetuCreateElement('select'); pickupTime.id = 'cust-pickup-time'; pickupTime.required = true;
+    [['','Select preferred time'],['Flexible / Call to confirm','Flexible / Call to confirm'],['05:00 AM','05:00 AM'],['06:00 AM','06:00 AM'],['07:00 AM','07:00 AM'],['08:00 AM','08:00 AM'],['09:00 AM','09:00 AM'],['10:00 AM','10:00 AM'],['11:00 AM','11:00 AM'],['12:00 PM','12:00 PM'],['01:00 PM','01:00 PM'],['02:00 PM','02:00 PM'],['03:00 PM','03:00 PM'],['04:00 PM','04:00 PM'],['05:00 PM','05:00 PM'],['06:00 PM','06:00 PM'],['07:00 PM','07:00 PM'],['08:00 PM','08:00 PM'],['09:00 PM','09:00 PM'],['10:00 PM','10:00 PM']].forEach(([value,label]) => { const option = tourSetuCreateElement('option', label); option.value = value; pickupTime.appendChild(option); });
+    tourSetuSetStyles(pickupTime, 'width:100%;padding:12px;border:1px solid #dfe6e9;border-radius:9px;box-sizing:border-box;min-height:46px;background:#fff;color:#2d3436;font:inherit;font-size:14px;');
     pickupWrap.append(pickupLabel, pickupLocation, pickupTimeLabel, pickupTime);
     contact.appendChild(pickupWrap);
 
@@ -15639,7 +15640,8 @@ function openTaxiBookingForm(vehicle){
     contactField.input.inputMode='numeric';contactField.input.maxLength=10;contactField.input.autocomplete='tel';contactField.input.addEventListener('input',()=>{contactField.input.value=contactField.input.value.replace(/\D/g,'').slice(0,10);});
     dateField.input.min=new Date().toISOString().slice(0,10);
     const timeWrap=document.createElement('label');timeWrap.textContent='Preferred Pickup Time';timeWrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';
-    const pickupTimeInput=document.createElement('input');pickupTimeInput.type='time';pickupTimeInput.required=true;pickupTimeInput.setAttribute('aria-label','Preferred pickup time');pickupTimeInput.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;';
+    const pickupTimeInput=document.createElement('select');pickupTimeInput.required=true;pickupTimeInput.setAttribute('aria-label','Preferred pickup time');pickupTimeInput.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;';
+    [['','Select preferred time'],['Flexible / Call to confirm','Flexible / Call to confirm'],['05:00 AM','05:00 AM'],['06:00 AM','06:00 AM'],['07:00 AM','07:00 AM'],['08:00 AM','08:00 AM'],['09:00 AM','09:00 AM'],['10:00 AM','10:00 AM'],['11:00 AM','11:00 AM'],['12:00 PM','12:00 PM'],['01:00 PM','01:00 PM'],['02:00 PM','02:00 PM'],['03:00 PM','03:00 PM'],['04:00 PM','04:00 PM'],['05:00 PM','05:00 PM'],['06:00 PM','06:00 PM'],['07:00 PM','07:00 PM'],['08:00 PM','08:00 PM'],['09:00 PM','09:00 PM'],['10:00 PM','10:00 PM']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;pickupTimeInput.appendChild(option);});
     timeWrap.appendChild(pickupTimeInput);
     const policyLabel=document.createElement('label');policyLabel.style.cssText='display:flex;align-items:flex-start;gap:10px;padding:12px;background:#fff8ef;border:1px solid #f3d3a6;border-radius:10px;color:#34495a;font-size:12px;line-height:1.5;cursor:pointer;';
     const policyCheck=document.createElement('input');policyCheck.type='checkbox';policyCheck.required=true;policyCheck.style.cssText='width:18px;height:18px;flex:0 0 18px;margin-top:1px;';
@@ -15648,7 +15650,9 @@ function openTaxiBookingForm(vehicle){
     const fare=document.createElement('section');fare.style.cssText='padding:16px 18px;border:1px solid #cce9dc;border-radius:15px;background:#f0fbf5;display:grid;gap:5px;';
     const listedCommission=Math.round(listedTripPrice*.15*100)/100,listedTotal=listedTripPrice+listedCommission;
     const fareLabel=document.createElement('span');fareLabel.textContent='LIVE ESTIMATED PRICE BREAKDOWN';fareLabel.style.cssText='font-size:12px;font-weight:800;color:#39745b;text-transform:uppercase;letter-spacing:.5px;';
-    const fareAmount=document.createElement('strong');fareAmount.textContent=listedTripPrice>0?'Driver Base Price (100%): ₹'+listedTripPrice.toLocaleString('en-IN')+'\nTourSetu Platform Commission (+15%): + ₹'+listedCommission.toLocaleString('en-IN')+'\nEstimated Customer Total: ₹'+listedTotal.toLocaleString('en-IN'):'Listed trip price unavailable';fareAmount.style.cssText='font-size:16px;line-height:1.8;white-space:pre-line;color:#126b50;font-weight:850;';
+    const fareAmount=document.createElement('div');fareAmount.style.cssText='display:grid;gap:8px;';
+    const fareRow=(label,value,style)=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;'+style;const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=value;row.append(name,amount);return row;};
+    if(listedTripPrice>0){fareAmount.append(fareRow('Driver Base Price (100%)','₹'+listedTripPrice.toLocaleString('en-IN'),'font-size:1.2rem;color:#126b50;font-weight:900;'),fareRow('TourSetu Platform Commission (+15%)','+ ₹'+listedCommission.toLocaleString('en-IN'),'font-size:.875rem;color:#638477;font-weight:650;'),fareRow('Estimated Customer Total','₹'+listedTotal.toLocaleString('en-IN'),'padding-top:8px;border-top:1px solid #cce9dc;font-size:1.05rem;color:#126b50;font-weight:900;'));}else{const unavailable=document.createElement('strong');unavailable.textContent='Listed trip price unavailable';fareAmount.appendChild(unavailable);}
     const fareNote=document.createElement('span');fareNote.textContent='Driver receives 100% of the listed base price directly at pickup / trip start. TourSetu’s 15% commission is paid upfront by UPI after the driver approves the request. Customer contact remains private until the 15% commission UTR is verified.';fareNote.style.cssText='font-size:12px;line-height:1.5;color:#527565;';
     fare.append(fareLabel,fareAmount,fareNote);
     const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding-top:2px;';
@@ -15664,11 +15668,12 @@ function openTaxiBookingForm(vehicle){
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
             if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').replace(/\D/g,'').slice(0,10);
-            const pickupTime24=pickupTimeInput.value,pickupTime=pickupTime24;
-            if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime24)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
+            const pickupTime=pickupTimeInput.value;
+            if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
+            const pickupTime24=pickupTime==='Flexible / Call to confirm'?'':(()=>{const match=pickupTime.match(/^(\d{2}):(\d{2}) (AM|PM)$/);if(!match)return '';let hour=Number(match[1])%12;if(match[3]==='PM')hour+=12;return String(hour).padStart(2,'0')+':'+match[2];})();
             if(!/^[6-9]\d{9}$/.test(contactField.input.value.trim()))throw new Error('Enter a valid 10-digit mobile number.');
             if(fixedPackagePrice<=0&&perKmRate<=0)throw new Error('This driver has not configured a valid fare yet. Please choose another taxi.');
-            const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:dateField.input.value+'T'+pickupTime24,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
+            const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:pickupTime24?dateField.input.value+'T'+pickupTime24:null,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
             const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
             if(error)throw error;
             if(createdTaxiRequest?.id)void window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver');
