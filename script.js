@@ -157,9 +157,9 @@ window.sendTourSetuBookingDecisionNotification = async function(bookingId, booki
    ========================================================================= */
 const REFERRAL_STORAGE_KEY = 'toursetu_referral_code';
 
-const CUSTOMER_TERMS_VERSION = '2026-10-04-v2';
+const CUSTOMER_TERMS_VERSION = '2026-12-04-v3';
 
-const AGENCY_TERMS_VERSION = '2026-10-04-v5';
+const AGENCY_TERMS_VERSION = '2026-12-04-v6';
 
 const CUSTOMER_PRIVACY_VERSION = '2026-10-02-v1';
 
@@ -2455,7 +2455,10 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     customerPhoneInput.required = true;
     customerPhoneInput.placeholder = 'Enter 10-digit mobile number';
     customerPhoneInput.style.cssText = 'width:100%;box-sizing:border-box;padding:11px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:14px;';
-    customerPhoneWrap.append(customerPhoneLabel, customerPhoneInput);
+    const customerPhonePrivacy = document.createElement('small');
+    customerPhonePrivacy.textContent = 'Your mobile number is shared with the hotel only after the 15% commission UTR is verified.';
+    customerPhonePrivacy.style.cssText = 'font-size:11px;color:#64748b;line-height:1.45;';
+    customerPhoneWrap.append(customerPhoneLabel, customerPhoneInput, customerPhonePrivacy);
 
     const totalBox = document.createElement('div');
     totalBox.style.cssText = 'margin:15px 0;padding:14px 15px;background:#173b32;color:#fff;border-radius:10px;display:grid;gap:8px;';
@@ -5220,7 +5223,9 @@ window.showPackageDetails = function(pEncoded) {
     phone.addEventListener('input', function() {
         phone.value = phone.value.replace(/\D/g, '').slice(0, 10);
     });
-    phoneWrap.append(phoneLabel, phone);
+    const phonePrivacyNote = tourSetuCreateElement('small', 'Your mobile number is kept private from the agency until the 15% commission UTR payment is verified.');
+    tourSetuSetStyles(phonePrivacyNote, 'display:block;margin-top:6px;color:#777;font-size:11px;line-height:1.45;');
+    phoneWrap.append(phoneLabel, phone, phonePrivacyNote);
     contact.appendChild(phoneWrap);
     wrapper.appendChild(contact);
 
