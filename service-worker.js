@@ -1,4 +1,5 @@
 /* TourSetu native Web Push service worker. Root scope covers all dashboards. */
+self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
 const retiredWorkerName = String.fromCharCode(79,110,101,83,105,103,110,97,108,83,68,75,87,111,114,107,101,114);
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
