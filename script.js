@@ -2440,20 +2440,23 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     customerPhoneInput.name = 'customer_phone';
     customerPhoneInput.inputMode = 'tel';
     customerPhoneInput.autocomplete = 'tel';
-    customerPhoneInput.maxLength = 20;
+    customerPhoneInput.maxLength = 10;
+    customerPhoneInput.inputMode = 'numeric';
+    customerPhoneInput.placeholder = 'Enter 10-digit mobile number';
+    customerPhoneInput.addEventListener('input', () => { customerPhoneInput.value = customerPhoneInput.value.replace(/\\D/g, '').slice(0, 10); });
     customerPhoneInput.required = true;
     customerPhoneInput.placeholder = 'Enter mobile number';
     customerPhoneInput.style.cssText = 'width:100%;box-sizing:border-box;padding:11px 12px;border:2px solid #e2e8f0;border-radius:8px;font-size:14px;';
     customerPhoneWrap.append(customerPhoneLabel, customerPhoneInput);
 
     const totalBox = document.createElement('div');
-    totalBox.style.cssText = 'margin:15px 0;padding:12px 15px;background:#eef2f7;border-radius:10px;display:flex;justify-content:space-between;align-items:center;';
+    totalBox.style.cssText = 'margin:15px 0;padding:14px 15px;background:#173b32;color:#fff;border-radius:10px;display:grid;gap:8px;';
     const totalLabel = document.createElement('span');
-    totalLabel.textContent = 'Total Amount:';
+    totalLabel.textContent = 'LIVE ESTIMATED PRICE BREAKDOWN';
     totalLabel.style.cssText = 'font-size:13px;color:#34495e;font-weight:bold;';
-    const totalDisplay = document.createElement('span');
+    const totalDisplay = document.createElement('div');
     totalDisplay.id = 'modal-total-price-display';
-    totalDisplay.style.cssText = 'font-size:16px;font-weight:bold;color:#e67e22;';
+    totalDisplay.style.cssText = 'font-size:13px;font-weight:750;color:#fff;line-height:1.8;white-space:pre-line;';
     totalBox.append(totalLabel, totalDisplay);
 
     const termsWrap = document.createElement('div');
@@ -2465,7 +2468,7 @@ window.openHotelBookingModal = function(hotelName, city, address, roomType, pric
     terms.id = 'modal-agree-terms';
     terms.style.cssText = 'width:18px;height:18px;min-width:18px;min-height:18px;flex:0 0 18px;margin:2px 0 0;cursor:pointer;accent-color:#087f5b;';
     const termsText = document.createElement('span');
-    termsText.textContent = 'I agree to the Cancellation & Refund Policy. I understand that in case of cancellation, a non-refundable amount of 18% (2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) will be deducted from my total refund.';
+    termsText.textContent = 'I agree to the Cancellation & Refund Policy. I understand that the 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.';
     termsLabel.append(terms, termsText);
     termsWrap.appendChild(termsLabel);
 
@@ -2522,8 +2525,11 @@ window.calculateHotelTotalPrice = function(pricePerNight, maxAvailableRooms) {
         if (nights <= 0) nights = 1;
     }
 
-    const total = pricePerNight * qty * nights;
-    display.textContent = `₹${pricePerNight} x ${qty} Room(s) x ${nights} Night(s) = ₹${total}`;
+    const base = pricePerNight * qty * nights;
+    const commission = Math.round(base * 0.15 * 100) / 100;
+    const total = base + commission;
+    const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    display.textContent = 'Hotel Base Price (100%): ' + money(base) + '\\nTourSetu Platform Commission (+15%): + ' + money(commission) + '\\nEstimated Customer Total: ' + money(total) + '\\nHotel base payable directly at check-in; commission payable online via UPI.';
 };
 
 /* Customer-facing hotel request confirmation: shown only after the insert is verified. */
@@ -2609,8 +2615,8 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
     const customerPhone = String(customerPhoneInput?.value || '').trim();
     const customerPhoneDigits = customerPhone.replace(/\D/g, '');
 
-    if (!customerPhoneInput || customerPhoneDigits.length < 8 || customerPhoneDigits.length > 15) {
-        alert('Please enter a valid customer phone number (8–15 digits).');
+    if (!customerPhoneInput || customerPhoneDigits.length !== 10) {
+        alert('Please enter a valid 10-digit mobile number.');
         customerPhoneInput?.focus();
         return;
     }
@@ -2718,7 +2724,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
         if (typeof window.renderCustomerRequests === 'function') {
             await window.renderCustomerRequests();
         }
-        showHotelBookingSuccessModal(data[0].id, grandTotal, checkIn, checkOut, qty);
+        showHotelBookingSuccessModal(data[0].id, grandTotal + Math.round(grandTotal * 0.15 * 100) / 100, checkIn, checkOut, qty);
 
     } catch (err) {
         console.error("Database Insert Error:", err);
@@ -2795,7 +2801,7 @@ window.openHotelCancellationModal = function(bookingId) {
                     <div style="margin-top:8px;">
                         I agree to the Cancellation & Refund Policy.
                         I understand that in case of cancellation, a
-                        non-refundable amount of <b>18%</b> (2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee)
+                        non-refundable amount of <b>18%</b> (15% TourSetu Platform Commission, non-refundable once the booking is confirmed)
                         will be deducted from my total refund.
                     </div>
                 </div>
@@ -2898,7 +2904,7 @@ window.confirmHotelCancellation =
 
         const finalConfirm = confirm(
             "Cancellation confirmation:\n\n" +
-            "18% (2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) " +
+            "15% TourSetu Platform Commission, which is non-refundable once the booking is confirmed " +
             "will be deducted from the total refund.\n\n" +
             "Do you want to continue?"
         );
@@ -3025,7 +3031,7 @@ window.confirmHotelCancellation =
             const cancellationMessage =
                 "Customer cancelled this Registered Hotel booking. " +
                 "Cancellation & Refund Policy accepted. " +
-                "A non-refundable amount of 18% " +
+                "A 15% TourSetu Platform Commission " +
                 "(2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) " +
                 "will be deducted from the total refund.";
 
@@ -3643,7 +3649,7 @@ if (selectedType === 'hotel') {
             );
             if (paymentStatus === 'paid') {
                 const refund = document.createElement('div');
-                refund.textContent = 'Refund will be processed according to the Cancellation & Refund Policy with the applicable 18% non-refundable deduction.';
+                refund.textContent = 'Refund will be processed according to the Cancellation & Refund Policy with the applicable 15% TourSetu Platform Commission non-refundable after confirmation.';
                 refund.style.cssText = 'margin-top:10px;font-size:12px;font-weight:bold;';
                 cancellationBox.appendChild(refund);
             }
@@ -4374,24 +4380,25 @@ window.cancelBookingWithPenalty = async function(id) {
 };
 
 window.updateLivePrice = function() {
-    let total=0;
-    document.querySelectorAll('.book-v-check:checked').forEach(checkbox=>{
-        const id=checkbox.dataset.id;
-        const rate=parseFloat(checkbox.dataset.rate)||0;
-        const qtyInput=document.querySelector(`.book-v-qty[data-id="${id}"]`);
-        const qty=qtyInput?(parseInt(qtyInput.value,10)||1):1;
-        total+=rate*qty;
+    let base = 0;
+    document.querySelectorAll('.book-v-check:checked').forEach(function(checkbox) {
+        const rate = Number.parseFloat(checkbox.dataset.rate) || 0;
+        const qtyInput = checkbox.closest('.book-v-row')?.querySelector('.book-v-qty');
+        base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
     });
-    document.querySelectorAll('.book-trek-check:checked').forEach(checkbox=>{
-        const id=checkbox.dataset.id;
-        const rate=parseFloat(checkbox.dataset.rate)||0;
-        const qtyInput=document.getElementById(`qty-${id}`);
-        const qty=qtyInput?(parseInt(qtyInput.value,10)||1):1;
-        total+=rate*qty;
+    document.querySelectorAll('.book-trek-check:checked').forEach(function(checkbox) {
+        const rate = Number.parseFloat(checkbox.dataset.rate) || 0;
+        const qtyInput = document.getElementById('qty-' + checkbox.dataset.id);
+        base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
     });
-    total+=Number(window.currentPickupDistanceCharge)||0;
-    const totalEl=document.getElementById('live-total-display');
-    if(totalEl)totalEl.innerText=`₹${total.toLocaleString('en-IN')}`;
+    const commission = Math.round(base * 0.15 * 100) / 100, total = base + commission;
+    const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const baseEl = document.getElementById('live-base-display');
+    const commissionEl = document.getElementById('live-commission-display');
+    const totalEl = document.getElementById('live-total-display');
+    if (baseEl) baseEl.textContent = money(base);
+    if (commissionEl) commissionEl.textContent = '+ ' + money(commission);
+    if (totalEl) totalEl.textContent = money(total);
 };
 
 window.toggleQtyInput = (id) => {
@@ -4499,84 +4506,45 @@ async function calculatePackagePickupDistance(packageStartLocation, customerPick
 }
 
 window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,agencyEmail){
-    const client=getClient();
-    const {data:{user}}=await client.auth.getUser();
+    const client=getClient(), {data:{user}}=await client.auth.getUser();
     if(!user){alert("❌ Please login again before sending a booking request.");return;}
-
-    const city=document.getElementById('cust-city')?.value.trim()||'';
+    const pickupLocation=document.getElementById('cust-pickup-location')?.value.trim()||'';
+    const pickupTime=document.getElementById('cust-pickup-time')?.value||'';
     const phone=document.getElementById('cust-phone')?.value.trim()||'';
     const travelDate=document.getElementById('cust-travel-date')?.value||'';
-    if(!city||!phone||!travelDate){alert("❌ Please select pickup city, travel date and enter your 10-digit phone number!");return;}
+    if(!pickupLocation||!pickupTime||!phone||!travelDate){alert("❌ Enter exact pickup location, preferred pickup time, travel date and 10-digit mobile number.");return;}
     if(!/^[6-9]\d{9}$/.test(phone)){alert("❌ Please enter a valid 10-digit mobile number.");return;}
     const policy=document.getElementById('policy-consent');
     if(policy&&!policy.checked){alert("❌ Please accept the Cancellation & Refund Policy.");return;}
-
     let totalPrice=0;
     const selectedVehicles=Array.from(document.querySelectorAll('.book-v-check:checked')).map(el=>{
-        const id=String(el.dataset.id || '');
-        const rate=parseFloat(el.dataset.rate)||0;
-        const qtyInput=el.closest('.book-v-row')?.querySelector('.book-v-qty');
-        const qty=parseInt(qtyInput?.value,10)||1;
-        totalPrice+=rate*qty;
-        return `${qty}x vehicle_id:${id}`;
+        const id=String(el.dataset.id||''), rate=Number.parseFloat(el.dataset.rate)||0;
+        const qty=Math.max(1,Number.parseInt(el.closest('.book-v-row')?.querySelector('.book-v-qty')?.value,10)||1);
+        totalPrice+=rate*qty; return `${qty}x vehicle_id:${id}`;
     });
-    if(selectedVehicles.length===0){alert("❌ Please select at least one vehicle to book.");return;}
-
-    // Preserve existing trekking/add-on quantities.
-    const ghodaQty=parseInt(document.getElementById('qty-ghoda')?.value,10)||0;
-    const dandiQty=parseInt(document.getElementById('qty-dandi')?.value,10)||0;
-    const kandiQty=parseInt(document.getElementById('qty-kandi')?.value,10)||0;
-    const pitthuQty=parseInt(document.getElementById('qty-pitthu')?.value,10)||0;
-    const vGhodaQty=parseInt(document.getElementById('qty-vaishno_ghoda')?.value,10)||0;
-    const vPalkiQty=parseInt(document.getElementById('qty-vaishno_palki')?.value,10)||0;
-    const vPitthuQty=parseInt(document.getElementById('qty-vaishno_pitthu')?.value,10)||0;
-
-    const packageData=window.currentBookingPackage||{};
-    const pickupKmRate=Number(packageData.pickup_km_rate)||0;
-    let pickupDistanceKm=Number(window.currentPickupDistanceKm)||0;
-    let pickupDistanceCharge=Number(window.currentPickupDistanceCharge)||0;
-    let pickupOrigin=packageData.starting_location||'';
-    let pickupDestination=city;
-
+    if(!selectedVehicles.length){alert("❌ Please select at least one vehicle to book.");return;}
+    const addonValues={keda_ghoda_qty:0,keda_dandi_qty:0,keda_kandi_qty:0,keda_pitthu_qty:0,vaishno_ghoda_qty:0,vaishno_palki_qty:0,vaishno_pitthu_qty:0};
+    Object.keys(addonValues).forEach(key=>{const id=key==='keda_ghoda_qty'?'qty-ghoda':key==='keda_dandi_qty'?'qty-dandi':key==='keda_kandi_qty'?'qty-kandi':key==='keda_pitthu_qty'?'qty-pitthu':key==='vaishno_ghoda_qty'?'qty-vaishno_ghoda':key==='vaishno_palki_qty'?'qty-vaishno_palki':'qty-vaishno_pitthu';addonValues[key]=Math.max(0,Number.parseInt(document.getElementById(id)?.value,10)||0);});
+    document.querySelectorAll('.book-trek-check:checked').forEach(el=>{const rate=Number.parseFloat(el.dataset.rate)||0,qty=Math.max(1,Number.parseInt(document.getElementById('qty-'+el.dataset.id)?.value,10)||1);totalPrice+=rate*qty;});
     try{
-        if(pickupKmRate>0&&pickupDistanceKm<=0&&pickupOrigin.toLowerCase()!==city.toLowerCase()){
-            const result=await calculatePackagePickupDistance(pickupOrigin,city,pickupKmRate);
-            pickupDistanceKm=result.distanceKm;
-            pickupDistanceCharge=result.charge;
-            pickupOrigin=result.origin;
-            pickupDestination=result.destination;
-        }
-        totalPrice+=pickupDistanceCharge;
-
         const {data,error}=await client.from('bookings').insert([{
             package_id:packageId,package_title:packageTitle,customer_id:user.id,customer_email:user.email,
-            customer_address:city,customer_phone:phone,travel_date:travelDate,
+            customer_address:pickupLocation+' | Preferred pickup time: '+pickupTime,customer_phone:phone,travel_date:travelDate,
             selected_vehicles:selectedVehicles.join(', '),total_price:Number(totalPrice.toFixed(2)),status:'pending',
-            agency_id:agencyId,agency_email:agencyEmail,
-            pickup_km_rate:Number(pickupKmRate.toFixed(2)),pickup_distance_km:Number(pickupDistanceKm.toFixed(2)),
-            pickup_distance_charge:Number(pickupDistanceCharge.toFixed(2)),pickup_distance_origin:pickupOrigin,
-            pickup_distance_destination:pickupDestination,
-            keda_ghoda_qty:ghodaQty,keda_dandi_qty:dandiQty,keda_kandi_qty:kandiQty,keda_pitthu_qty:pitthuQty,
-            vaishno_ghoda_qty:vGhodaQty,vaishno_palki_qty:vPalkiQty,vaishno_pitthu_qty:vPitthuQty
+            agency_id:agencyId,agency_email:agencyEmail,pickup_km_rate:0,pickup_distance_km:0,pickup_distance_charge:0,
+            pickup_distance_origin:null,pickup_distance_destination:null,...addonValues
         }]).select('id');
         if(error)throw error;
-
-        // Push the request to the agency immediately. This call is
-        // intentionally non-blocking so notification issues cannot
-        // break an otherwise successful booking.
-        const createdBookingId = data?.[0]?.id;
-        if (createdBookingId) {
-            void window.sendTourSetuBookingNotification(createdBookingId, 'agency');
-        }
-
-        alert(`✅ Success! Request sent for ${new Date(travelDate).toLocaleDateString('en-IN')}.
-Pickup city: ${city}
-Pickup distance: ${pickupDistanceKm} km
-Pickup charge: ₹${pickupDistanceCharge.toLocaleString('en-IN')}
-Total: ₹${Number(totalPrice).toLocaleString('en-IN')}`);
+        const createdBookingId=data?.[0]?.id;if(createdBookingId)void window.sendTourSetuBookingNotification(createdBookingId,'agency');
+        const commission=Math.round(totalPrice*.15*100)/100;
+        alert(`✅ Booking request sent for ${new Date(travelDate).toLocaleDateString('en-IN')}.
+Pickup: ${pickupLocation} at ${pickupTime}
+Vendor base: ₹${totalPrice.toLocaleString('en-IN')}
+TourSetu commission (+15%): ₹${commission.toLocaleString('en-IN')}
+Estimated customer total: ₹${(totalPrice+commission).toLocaleString('en-IN')}`);
         document.getElementById('detail-modal').style.display='none';
         if(typeof window.renderCustomerRequests==='function')window.renderCustomerRequests();
-    }catch(e){console.error("Booking distance/save error:",e);alert("❌ "+e.message);}
+    }catch(e){console.error("Booking save error:",e);alert("❌ "+e.message);}
 };
 
 // 7. MATCHING & CARD RENDERING — XSS-safe DOM implementation
@@ -5185,14 +5153,23 @@ window.showPackageDetails = function(pEncoded) {
     vehiclesSection.appendChild(vehicleListNode);
     wrapper.appendChild(vehiclesSection);
 
-    const totalBox = tourSetuCreateElement('div');
-    tourSetuSetStyles(totalBox, 'margin-top:20px;background:#2d3436;color:white;padding:16px 18px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;');
-    const totalLabel = tourSetuCreateElement('span', 'ESTIMATED TOTAL');
-    tourSetuSetStyles(totalLabel, 'font-weight:800;font-size:14px;');
-    const totalDisplay = tourSetuCreateElement('span', '₹0');
-    totalDisplay.id = 'live-total-display';
-    tourSetuSetStyles(totalDisplay, 'color:#ff9f43;font-size:23px;font-weight:900;');
-    totalBox.append(totalLabel, totalDisplay);
+    const totalBox = tourSetuCreateElement('section');
+    tourSetuSetStyles(totalBox, 'margin-top:20px;background:#173b32;color:white;padding:16px 18px;border-radius:12px;display:grid;gap:9px;');
+    const priceRow = (label, id, emphasis) => {
+        const row = tourSetuCreateElement('div');
+        tourSetuSetStyles(row, 'display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;');
+        const name = tourSetuCreateElement('span', label);
+        const value = tourSetuCreateElement('strong', '₹0');
+        value.id = id;
+        tourSetuSetStyles(value, emphasis ? 'font-size:21px;color:#ffd08a;font-weight:900;' : 'font-size:14px;color:#fff;font-weight:800;white-space:nowrap;');
+        row.append(name, value);
+        return row;
+    };
+    const totalHeading = tourSetuCreateElement('strong', 'ESTIMATED CUSTOMER TOTAL');
+    tourSetuSetStyles(totalHeading, 'font-size:12px;letter-spacing:.5px;color:#d8eee4;');
+    totalBox.append(priceRow('Vendor Base Price (100%) — payable directly at trip start', 'live-base-display', false),
+        priceRow('TourSetu Platform Commission (+15%) — payable online via UPI', 'live-commission-display', false),
+        totalHeading, priceRow('Estimated Customer Total', 'live-total-display', true));
     wrapper.appendChild(totalBox);
 
     const contact = tourSetuCreateElement('section');
@@ -5201,49 +5178,23 @@ window.showPackageDetails = function(pEncoded) {
     tourSetuSetStyles(contactHeading, 'margin:0 0 15px;color:#2d3436;font-size:16px;');
     contact.appendChild(contactHeading);
 
-    const cityWrap = tourSetuCreateElement('div');
-    tourSetuSetStyles(cityWrap, 'margin-bottom:14px;');
-    const cityLabel = tourSetuCreateElement('label', '🏠 CUSTOMER PICKUP CITY');
-    cityLabel.setAttribute('for', 'cust-city');
-    tourSetuSetStyles(cityLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
-    const city = tourSetuCreateElement('select');
-    city.id = 'cust-city';
-    city.setAttribute('aria-label', 'Customer pickup city');
-    tourSetuSetStyles(city, 'width:100%;padding:12px;border:2px solid #ff9f43;border-radius:9px;box-sizing:border-box;font-family:inherit;background:white;cursor:pointer;min-height:46px;');
-    const placeholder = tourSetuCreateElement('option', 'Select your Uttarakhand city');
-    placeholder.value = '';
-    city.appendChild(placeholder);
-    const cities = Array.isArray(UTTARAKHAND_PICKUP_CITIES) ? UTTARAKHAND_PICKUP_CITIES : [];
-    cities.forEach(function(cityName) {
-        const option = tourSetuCreateElement('option', cityName);
-        option.value = cityName;
-        city.appendChild(option);
-    });
-    const cityNote = tourSetuCreateElement('small', 'Agency starting city se selected pickup city tak road distance automatically calculate hoga.');
-    tourSetuSetStyles(cityNote, 'display:block;margin-top:6px;color:#777;font-size:11px;line-height:1.45;');
-    cityWrap.append(cityLabel, city, cityNote);
-
-    const distanceBox = tourSetuCreateElement('div');
-    distanceBox.id = 'pickup-distance-preview';
-    tourSetuSetStyles(distanceBox, 'display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-bottom:14px;background:#f5fff8;border:1px solid #b7ebc6;border-radius:9px;');
-    const distanceTextWrap = tourSetuCreateElement('div');
-    const distanceLabel = tourSetuCreateElement('div', '🚗 PICKUP DISTANCE');
-    tourSetuSetStyles(distanceLabel, 'font-size:11px;color:#636e72;font-weight:800;');
-    const distanceValue = tourSetuCreateElement('div', 'Select a city');
-    distanceValue.id = 'pickup-distance-value';
-    tourSetuSetStyles(distanceValue, 'font-size:14px;font-weight:800;color:#2d3436;margin-top:3px;');
-    distanceTextWrap.append(distanceLabel, distanceValue);
-    const chargeWrap = tourSetuCreateElement('div');
-    tourSetuSetStyles(chargeWrap, 'text-align:right;');
-    const chargeLabel = tourSetuCreateElement('div', 'PICKUP CHARGE');
-    tourSetuSetStyles(chargeLabel, 'font-size:11px;color:#636e72;font-weight:800;');
-    const chargeValue = tourSetuCreateElement('div', '₹0');
-    chargeValue.id = 'pickup-distance-charge';
-    tourSetuSetStyles(chargeValue, 'font-size:17px;font-weight:900;color:#2ecc71;margin-top:3px;');
-    chargeWrap.append(chargeLabel, chargeValue);
-    distanceBox.append(distanceTextWrap, chargeWrap);
-    cityWrap.appendChild(distanceBox);
-    contact.appendChild(cityWrap);
+    const pickupWrap = tourSetuCreateElement('div');
+    tourSetuSetStyles(pickupWrap, 'display:grid;gap:12px;margin-bottom:14px;');
+    const pickupLabel = tourSetuCreateElement('label', '📍 EXACT PICKUP LOCATION / LANDMARK');
+    pickupLabel.setAttribute('for', 'cust-pickup-location');
+    tourSetuSetStyles(pickupLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
+    const pickupLocation = tourSetuCreateElement('input');
+    pickupLocation.type = 'text'; pickupLocation.id = 'cust-pickup-location'; pickupLocation.required = true; pickupLocation.maxLength = 240;
+    pickupLocation.placeholder = 'Railway Station, ISBT, hotel name or full address';
+    pickupLocation.setAttribute('aria-label', 'Exact pickup location or landmark');
+    tourSetuSetStyles(pickupLocation, 'width:100%;padding:12px;border:2px solid #ff9f43;border-radius:9px;box-sizing:border-box;min-height:46px;');
+    const pickupTimeLabel = tourSetuCreateElement('label', '🕒 PREFERRED PICKUP TIME');
+    pickupTimeLabel.setAttribute('for', 'cust-pickup-time');
+    tourSetuSetStyles(pickupTimeLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
+    const pickupTime = tourSetuCreateElement('input'); pickupTime.type = 'time'; pickupTime.id = 'cust-pickup-time'; pickupTime.required = true;
+    tourSetuSetStyles(pickupTime, 'width:100%;padding:12px;border:1px solid #dfe6e9;border-radius:9px;box-sizing:border-box;min-height:46px;');
+    pickupWrap.append(pickupLabel, pickupLocation, pickupTimeLabel, pickupTime);
+    contact.appendChild(pickupWrap);
 
     const phoneWrap = tourSetuCreateElement('div');
     const phoneLabel = tourSetuCreateElement('label', '📞 MOBILE NUMBER');
@@ -5274,7 +5225,7 @@ window.showPackageDetails = function(pEncoded) {
     policyCheck.id = 'policy-consent';
     policyCheck.setAttribute('aria-label', 'Accept cancellation and refund policy');
     tourSetuSetStyles(policyCheck, 'width:18px;height:18px;margin-top:2px;flex-shrink:0;');
-    const policyText = tourSetuCreateElement('span', 'I agree to the Cancellation & Refund Policy. I understand that in case of cancellation, a non-refundable amount of 18% (2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) will be deducted from my total refund.');
+    const policyText = tourSetuCreateElement('span', 'I agree to the Cancellation & Refund Policy. I understand that the 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.');
     tourSetuSetStyles(policyText, 'font-size:11px;color:#444;line-height:1.5;');
     policyLabel.append(policyCheck, policyText);
     policy.appendChild(policyLabel);
@@ -5372,17 +5323,25 @@ window.toggleQtyInput = function(id) {
 };
 
 window.updateLivePrice = function() {
-    let total = 0;
+    let base = 0;
     document.querySelectorAll('.book-v-check:checked').forEach(function(checkbox) {
         const rate = Number.parseFloat(checkbox.dataset.rate) || 0;
-        const row = checkbox.closest('.book-v-row');
-        const qtyInput = row?.querySelector('.book-v-qty');
-        const qty = Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
-        total += rate * qty;
+        const qtyInput = checkbox.closest('.book-v-row')?.querySelector('.book-v-qty');
+        base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
     });
-    total += Number(window.currentPickupDistanceCharge) || 0;
+    document.querySelectorAll('.book-trek-check:checked').forEach(function(checkbox) {
+        const rate = Number.parseFloat(checkbox.dataset.rate) || 0;
+        const qtyInput = document.getElementById('qty-' + checkbox.dataset.id);
+        base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
+    });
+    const commission = Math.round(base * 0.15 * 100) / 100, total = base + commission;
+    const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const baseEl = document.getElementById('live-base-display');
+    const commissionEl = document.getElementById('live-commission-display');
     const totalEl = document.getElementById('live-total-display');
-    if (totalEl) totalEl.textContent = '₹' + total.toLocaleString('en-IN');
+    if (baseEl) baseEl.textContent = money(base);
+    if (commissionEl) commissionEl.textContent = '+ ' + money(commission);
+    if (totalEl) totalEl.textContent = money(total);
 };
 
 /* =========================================
@@ -5988,7 +5947,7 @@ function createAgencyBookingCard(booking) {
         details.appendChild(detailsBody);
         details.appendChild(createAgencyDashboardElement(
             'div',
-            '✅ 18% DEDUCTION POLICY AGREED',
+            '✅ 15% COMMISSION POLICY AGREED',
             'background:#e3faf3;color:#2ecc71;font-size:10px;padding:4px 10px;border-radius:5px;font-weight:bold;border:1px solid #2ecc71;flex-shrink:0;'
         ));
     } else {
@@ -9386,7 +9345,7 @@ window.renderAgencyBookings = function(bookings) {
         }) : 'Not Selected';
 
         const policyTag = b.constant_9_percent_policy ? 
-            `<div style="background:#d1f2eb; color:#16a085; padding:5px 12px; border-radius:20px; font-size:11px; font-weight:bold;">🛡️ 18% Policy Verified</div>` : 
+            `<div style="background:#d1f2eb; color:#16a085; padding:5px 12px; border-radius:20px; font-size:11px; font-weight:bold;">🛡️ 15% Commission Policy Verified</div>` : 
             `<div style="background:#eee; color:#777; padding:5px 12px; border-radius:20px; font-size:11px;">Standard Policy</div>`;
 
         // Problem 1 Fix: Dynamically track quantities using precise database columns
@@ -15665,21 +15624,17 @@ function openTaxiBookingForm(vehicle){
     const divider=()=>{const el=document.createElement('div');el.style.cssText='height:1px;background:#e9eef2;margin:1px 0;';return el;};
     const sectionTitle=document.createElement('div');sectionTitle.textContent='Journey details';sectionTitle.style.cssText='font-size:14px;font-weight:850;color:#263b4a;';
     const field=(label,type,placeholder)=>{const wrap=document.createElement('label');wrap.textContent=label;wrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';const input=document.createElement('input');input.type=type;input.placeholder=placeholder||'';input.required=true;input.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;outline-color:#0f8b68;';wrap.appendChild(input);return {wrap,input};};
-    const pickupField=field('Pickup address','text','Enter pickup location'),dropField=field('Drop address','text','Enter destination'),dateField=field('Pickup date','date',''),contactField=field('Customer Phone Number','tel','Enter your mobile number');
-    contactField.input.inputMode='tel';contactField.input.maxLength=20;
+    const pickupField=field('Exact Pickup Location / Landmark','text','Railway Station, ISBT, hotel name or full address'),dropField=field('Drop address','text','Enter destination'),dateField=field('Pickup date','date',''),contactField=field('10-Digit Mobile Number (private until UTR verification)','tel','Enter 10-digit mobile number');
+    contactField.input.inputMode='numeric';contactField.input.maxLength=10;contactField.input.autocomplete='tel';contactField.input.addEventListener('input',()=>{contactField.input.value=contactField.input.value.replace(/\\D/g,'').slice(0,10);});
     dateField.input.min=new Date().toISOString().slice(0,10);
-    const timeWrap=document.createElement('label');timeWrap.textContent='Pickup time';timeWrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';
-    const timeControls=document.createElement('div');timeControls.style.cssText='display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;';
-    const makeSelect=(aria,values,selected)=>{const el=document.createElement('select');el.setAttribute('aria-label',aria);el.required=true;el.style.cssText='width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;';values.forEach(v=>{const o=document.createElement('option');o.value=v.value;o.textContent=v.label;el.appendChild(o);});if(selected)el.value=selected;return el;};
-    const hours=makeSelect('Pickup hour',Array.from({length:12},(_,i)=>({value:String(i+1).padStart(2,'0'),label:String(i+1).padStart(2,'0')})),'08');
-    const minutes=makeSelect('Pickup minutes',Array.from({length:60},(_,i)=>({value:String(i).padStart(2,'0'),label:String(i).padStart(2,'0')})),'00');
-    const period=makeSelect('AM or PM',[{value:'AM',label:'AM'},{value:'PM',label:'PM'}],'AM');
-    timeControls.append(hours,minutes,period);timeWrap.appendChild(timeControls);
+    const timeWrap=document.createElement('label');timeWrap.textContent='Preferred Pickup Time';timeWrap.style.cssText='display:grid;gap:7px;font-size:12px;font-weight:750;color:#34495a;';
+    const pickupTimeInput=document.createElement('input');pickupTimeInput.type='time';pickupTimeInput.required=true;pickupTimeInput.setAttribute('aria-label','Preferred pickup time');pickupTimeInput.style.cssText='width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid #d8e1e8;border-radius:11px;background:#fff;color:#172b3a;font:inherit;font-size:14px;';
+    timeWrap.appendChild(pickupTimeInput);
     const fare=document.createElement('section');fare.style.cssText='padding:16px 18px;border:1px solid #cce9dc;border-radius:15px;background:#f0fbf5;display:grid;gap:5px;';
     const listedCommission=Math.round(listedTripPrice*.15*100)/100,listedTotal=listedTripPrice+listedCommission;
-    const fareLabel=document.createElement('span');fareLabel.textContent='Driver base + TourSetu platform commission';fareLabel.style.cssText='font-size:12px;font-weight:800;color:#39745b;text-transform:uppercase;letter-spacing:.5px;';
-    const fareAmount=document.createElement('strong');fareAmount.textContent=listedTripPrice>0?'Driver Base ₹'+listedTripPrice.toLocaleString('en-IN')+' + 15% ₹'+listedCommission.toLocaleString('en-IN')+' = Customer Total ₹'+listedTotal.toLocaleString('en-IN'):'Listed trip price unavailable';fareAmount.style.cssText='font-size:20px;line-height:1.4;color:#126b50;font-weight:900;letter-spacing:-.3px;';
-    const fareNote=document.createElement('span');fareNote.textContent='Driver receives 100% of the listed base price directly at pickup / trip start. TourSetu’s 15% commission is paid upfront by UPI after the driver approves the request. No distance multiplication is applied.';fareNote.style.cssText='font-size:12px;line-height:1.5;color:#527565;';
+    const fareLabel=document.createElement('span');fareLabel.textContent='LIVE ESTIMATED PRICE BREAKDOWN';fareLabel.style.cssText='font-size:12px;font-weight:800;color:#39745b;text-transform:uppercase;letter-spacing:.5px;';
+    const fareAmount=document.createElement('strong');fareAmount.textContent=listedTripPrice>0?'Driver Base Price (100%): ₹'+listedTripPrice.toLocaleString('en-IN')+'\\nTourSetu Platform Commission (+15%): + ₹'+listedCommission.toLocaleString('en-IN')+'\\nEstimated Customer Total: ₹'+listedTotal.toLocaleString('en-IN'):'Listed trip price unavailable';fareAmount.style.cssText='font-size:16px;line-height:1.8;white-space:pre-line;color:#126b50;font-weight:850;';
+    const fareNote=document.createElement('span');fareNote.textContent='Driver receives 100% of the listed base price directly at pickup / trip start. TourSetu’s 15% commission is paid upfront by UPI after the driver approves the request. Customer contact remains private until the 15% commission UTR is verified.';fareNote.style.cssText='font-size:12px;line-height:1.5;color:#527565;';
     fare.append(fareLabel,fareAmount,fareNote);
     const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding-top:2px;';
     const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='min-height:46px;padding:11px 18px;border:1px solid #dce4ea;border-radius:11px;background:#f7f9fb;color:#34495a;font-weight:750;cursor:pointer;';cancel.addEventListener('click',()=>overlay.remove());
@@ -15694,8 +15649,8 @@ function openTaxiBookingForm(vehicle){
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
             if(!contactField.input.value.trim())contactField.input.value=String(profile?.phone||user.user_metadata?.phone||'').trim();
-            const pickupTime=hours.value+':'+minutes.value+' '+period.value,hour24=(Number(hours.value)%12)+(period.value==='PM'?12:0),pickupTime24=String(hour24).padStart(2,'0')+':'+minutes.value;
-            if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value)throw new Error('Enter pickup, drop and pickup date.');
+            const pickupTime24=pickupTimeInput.value,pickupTime=pickupTime24;
+            if(!pickupField.input.value.trim()||!dropField.input.value.trim()||!dateField.input.value||!pickupTime24)throw new Error('Enter pickup location, drop, pickup date and preferred pickup time.');
             if(!/^[+0-9()\s-]{7,20}$/.test(contactField.input.value.trim())||contactField.input.value.replace(/\D/g,'').length<7)throw new Error('Enter a valid contact number for this booking.');
             if(fixedPackagePrice<=0&&perKmRate<=0)throw new Error('This driver has not configured a valid fare yet. Please choose another taxi.');
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:dateField.input.value+'T'+pickupTime24,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
