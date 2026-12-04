@@ -84,11 +84,17 @@ Deno.serve(async (req) => {
       return preference?.consent_status === "enabled";
     };
 
-    const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>) => {
-      if (!webPushConfigured) return { sent: 0, expired: 0, failed: 0, skipped: "vapid_not_configured" };
+    const logPushDebug = (action: string, bookingId: string, resolvedRecipientUserIds: string[], subs: unknown[] | null, deliveredCount: number) => {
+      console.log("push-debug", { action, bookingId, resolvedRecipientUserIds, subscriptionsFound: subs?.length ?? 0, deliveredCount });
+    };
+    const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>, action: string, bookingId: string, resolvedRecipientUserIds: string[]) => {
+      if (!webPushConfigured) {
+        logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0);
+        return { sent: 0, expired: 0, failed: 0, subscriptionsFound: 0, skipped: "vapid_not_configured" };
+      }
       const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
-      if (error) { console.warn("Could not load native push subscriptions:", error); return { sent: 0, expired: 0, failed: 1 }; }
+      if (error) { console.warn("Could not load native push subscriptions:", error); logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { sent: 0, expired: 0, failed: 1, subscriptionsFound: 0 }; }
       const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
       const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
         try {
@@ -108,10 +114,13 @@ Deno.serve(async (req) => {
           return "failed";
         }
       }));
+      const sent = outcomes.filter((item) => item.status === "fulfilled" && item.value === "sent").length;
+      logPushDebug(action, bookingId, resolvedRecipientUserIds, subscriptions || [], sent);
       return {
-        sent: outcomes.filter((item) => item.status === "fulfilled" && item.value === "sent").length,
+        sent,
         expired: outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length,
-        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length
+        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length,
+        subscriptionsFound: rows.length
       };
     };
 
@@ -119,6 +128,18 @@ Deno.serve(async (req) => {
     console.info("send-booking-notification request received.", { action: body?.action === "decision" ? "decision" : "new_booking", booking_type: String(body?.booking_type || "").toLowerCase(), booking_id_present: Boolean(body?.booking_id) });
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
+    const action = String(body?.action || "new_booking");
+    console.log("notification-request", { action, bookingId, bookingType, callerId });
+    console.log("push-debug", { action, bookingId, resolvedRecipientUserIds: [], subscriptionsFound: 0, deliveredCount: 0 });
+
+    if (body?.action === "test_push") {
+      const allowed = await isPushAllowed(callerId);
+      if (!allowed) return json({ error: "Enable push notifications for this account before sending a test." }, 409);
+      const title = "TourSetu Test Push";
+      const message = "Your device received a test notification from TourSetu.";
+      const delivery = await deliverWebPush(callerId, { title, body: message, url: `${appUrl}/signin`, tag: `toursetu-test-${callerId}-${Date.now()}`, data: { type: "test_push" } }, action, "", [callerId]);
+      return json({ success: true, event: "test_push", recipient_user_id: callerId, push_sent: delivery.sent > 0, push_delivery: delivery });
+    }
 
     if (body?.action === "payment_confirmed") {
       if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) return json({ error: "A valid booking_id and booking_type are required" }, 400);
@@ -149,7 +170,8 @@ Deno.serve(async (req) => {
         bookingLabel = [trip.starting_location, trip.tour_destination].filter(Boolean).join(" → ") || "taxi booking";
       }
       if (!customerId || !vendorId) return json({ error: "Customer or vendor recipient is missing" }, 422);
-      const results = await Promise.all([...new Set([customerId, vendorId])].map(async recipientId => {
+      const resolvedRecipientUserIds = [...new Set([customerId, vendorId])];
+      const results = await Promise.all(resolvedRecipientUserIds.map(async recipientId => {
         const isCustomer = recipientId === customerId;
         const title = isCustomer ? "✅ TourSetu Commission Payment Confirmed" : "✅ Customer Commission UTR Verified";
         const message = isCustomer ? `Your 15% TourSetu commission payment for ${bookingLabel} has been verified. Your booking payment is confirmed.` : `The customer's 15% TourSetu commission UTR for ${bookingLabel} has been verified. You can view the booking in your dashboard.`;
@@ -157,8 +179,8 @@ Deno.serve(async (req) => {
         const { data: inserted, error: inboxError } = await admin.from("user_notifications").upsert({ user_id: recipientId, event_key: `commission_payment_confirmed:${bookingType}:${bookingId}`, title, body: message, target_url: targetUrl.replace(appUrl, ""), payload: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } }, { onConflict: "user_id,event_key", ignoreDuplicates: true }).select("id");
         if (inboxError) throw new Error("Could not save commission payment notification.");
         if (!inserted?.length) return { user_id: recipientId, in_app_saved: false, push_sent: false, duplicate: true };
-        if (!(await isPushAllowed(recipientId))) return { user_id: recipientId, in_app_saved: true, push_sent: false, push_skipped: "user_denied" };
-        const delivery = await deliverWebPush(recipientId, { title, body: message, url: targetUrl, tag: `commission-payment-${bookingType}-${bookingId}`, data: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } });
+        if (!(await isPushAllowed(recipientId))) { logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { user_id: recipientId, in_app_saved: true, push_sent: false, push_skipped: "user_denied" }; }
+        const delivery = await deliverWebPush(recipientId, { title, body: message, url: targetUrl, tag: `commission-payment-${bookingType}-${bookingId}`, data: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } }, action, bookingId, resolvedRecipientUserIds);
         return { user_id: recipientId, in_app_saved: true, push_sent: delivery.sent > 0, push_delivery: delivery };
       }));
       return json({ success: true, event: "payment_confirmed", recipients: results });
@@ -221,18 +243,43 @@ Deno.serve(async (req) => {
       }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
       if (inboxError) return json({ error: "Could not save booking decision notification." }, 500);
       if (!(await isPushAllowed(customerId))) {
+        logPushDebug(action, bookingId, [customerId], null, 0);
         return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
       }
       const delivery = await deliverWebPush(customerId, {
         title, body: message, url: targetUrl, tag: `booking-decision-${bookingType}-${bookingId}`,
         data: { type: "booking_decision", booking_type: bookingType, booking_id: bookingId, status: bookingStatus }
-      });
+      }, action, bookingId, [customerId]);
       return json({ success: true, in_app_saved: true, push_sent: delivery.sent > 0, push_delivery: delivery });
     }
 
     if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
       return json({ error: "booking_id and booking_type are required" }, 400);
     }
+
+    const resolveAuthUserId = async (role: "agency" | "hotel" | "driver", candidates: unknown[]) => {
+      const ids = [...new Set(candidates.filter((value): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value)))];
+      if (!ids.length) return "";
+      const { data: directProfiles, error: profileError } = await admin.from("profiles").select("id,role").in("id", ids);
+      if (profileError) console.warn("Push recipient profile lookup failed:", profileError);
+      const matchingProfile = (directProfiles || []).find((profile: any) => String(profile.role || "").toLowerCase() === role);
+      if (matchingProfile?.id) return String(matchingProfile.id);
+      if (role === "driver") {
+        const { data: drivers, error } = await admin.from("driver_profiles").select("user_id").in("user_id", ids);
+        if (error) console.warn("Driver auth-user lookup failed:", error);
+        const driverUserId = drivers?.[0]?.user_id;
+        if (driverUserId) return String(driverUserId);
+      }
+      if (role === "hotel") {
+        const { data: hotels, error } = await admin.from("hotels").select("owner_id").in("owner_id", ids);
+        if (error) console.warn("Hotel owner lookup failed:", error);
+        const ownerId = hotels?.[0]?.owner_id;
+        if (ownerId) return String(ownerId);
+      }
+      // Some legacy rows already store auth.users.id even when profile role is missing.
+      if ((directProfiles || []).length === 1) return String(directProfiles[0].id);
+      return "";
+    };
 
     let targetUserId = "";
     let title = "";
@@ -242,13 +289,14 @@ Deno.serve(async (req) => {
     if (bookingType === "driver") {
       const { data: booking, error } = await admin
         .from("driver_service_requests")
-        .select("id, customer_id, driver_id, trip_details, driver_base_amount, platform_commission_amount, customer_total_amount")
+        .select("id, customer_id, driver_id, vehicle_id, trip_details, driver_base_amount, platform_commission_amount, customer_total_amount")
         .eq("id", bookingId)
         .single();
       if (error || !booking) return json({ error: "Taxi booking request not found" }, 404);
       if (String(booking.customer_id) !== callerId) return json({ error: "Forbidden" }, 403);
-      if (!booking.driver_id) return json({ error: "Driver recipient not found" }, 422);
-      targetUserId = String(booking.driver_id);
+      const { data: vehicle } = booking.vehicle_id ? await admin.from("driver_vehicles").select("driver_id").eq("id", booking.vehicle_id).maybeSingle() : { data: null };
+      targetUserId = await resolveAuthUserId("driver", [booking.driver_id, vehicle?.driver_id]);
+      if (!targetUserId) return json({ error: "Could not resolve the driver's auth.users.id from driver_profiles/driver_vehicles" }, 422);
       title = "🚕 New Taxi Booking Request";
       const trip = booking.trip_details && typeof booking.trip_details === "object" ? booking.trip_details : {};
       message = `A customer sent a taxi request${trip.starting_location ? " from " + trip.starting_location : ""}${trip.tour_destination ? " to " + trip.tour_destination : ""}.`;
@@ -256,15 +304,23 @@ Deno.serve(async (req) => {
     } else if (bookingType === "agency") {
       const { data: booking, error } = await admin
         .from("bookings")
-        .select("id, customer_id, customer_email, customer_phone, travel_date, total_price, package_title, agency_id")
+        .select("id, customer_id, customer_email, customer_phone, travel_date, total_price, package_title, agency_id, package_id")
         .eq("id", bookingId)
         .single();
 
       if (error || !booking) return json({ error: "Booking not found" }, 404);
       if (String(booking.customer_id) !== callerId) return json({ error: "Forbidden" }, 403);
-      if (!booking.agency_id) return json({ error: "Agency recipient not found" }, 422);
-
-      targetUserId = String(booking.agency_id);
+      let packageAgencyId: string | null = null;
+      if (booking.package_id) {
+        const packageId = Number(booking.package_id);
+        if (Number.isFinite(packageId)) {
+          const { data: pkg, error: packageError } = await admin.from("packages").select("agency_id").eq("id", packageId).maybeSingle();
+          if (packageError) console.warn("Package agency lookup failed:", packageError);
+          packageAgencyId = pkg?.agency_id ? String(pkg.agency_id) : null;
+        }
+      }
+      targetUserId = await resolveAuthUserId("agency", [booking.agency_id, packageAgencyId]);
+      if (!targetUserId) return json({ error: "Could not resolve the agency owner's auth.users.id from booking/package/profile records" }, 422);
       title = "🔔 New Booking Request";
       message = `A customer has sent you a new booking request for ${booking.package_title || "your tour package"}.`;
       url = `${appUrl}?notification=booking&booking_type=agency&booking_id=${encodeURIComponent(booking.id)}`;
@@ -295,7 +351,8 @@ Deno.serve(async (req) => {
 
       if (hotelError || !hotel?.owner_id) return json({ error: "Hotel owner recipient not found" }, 422);
 
-      targetUserId = String(hotel.owner_id);
+      targetUserId = await resolveAuthUserId("hotel", [hotel.owner_id]);
+      if (!targetUserId) return json({ error: "Could not resolve the hotel owner's auth.users.id from hotels.owner_id/profiles" }, 422);
       title = "🏨 New Hotel Booking Request";
       message = `A customer has requested ${booking.rooms_booked || 1} room(s) at ${booking.hotel_name || hotel.hotel_name || "your hotel"}.`;
       url = `${appUrl}?notification=booking&booking_type=hotel&booking_id=${encodeURIComponent(booking.id)}`;
@@ -317,13 +374,14 @@ Deno.serve(async (req) => {
     }
 
     if (!(await isPushAllowed(targetUserId))) {
-      return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
+      logPushDebug(action, bookingId, [targetUserId], null, 0);
+      return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied", recipient_user_id: targetUserId });
     }
     const delivery = await deliverWebPush(targetUserId, {
       title, body: message, url, tag: `booking-request-${bookingType}-${bookingId}`,
       data: { type: "booking_request", booking_type: bookingType, booking_id: bookingId }
-    });
-    return json({ success: true, in_app_saved: true, delivered_to_subscriber: delivery.sent > 0, push_delivery: delivery });
+    }, action, bookingId, [targetUserId]);
+    return json({ success: true, in_app_saved: true, recipient_user_id: targetUserId, delivered_to_subscriber: delivery.sent > 0, push_delivery: delivery });
   } catch (error) {
     console.error("send-booking-notification error:", error);
     return json({ error: error instanceof Error ? error.message : "Internal server error" }, 500);
