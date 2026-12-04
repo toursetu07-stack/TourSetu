@@ -215,6 +215,10 @@ async function loadRequests(uid){
 async function decide(id,status,driverPhone){
  const result=await db.rpc('respond_to_driver_service_request',{p_request_id:id,p_status:status,p_driver_phone:driverPhone||null});
  if(result.error){alert(result.error.message);return;}
+ try {
+  const {error:notifyError}=await db.functions.invoke('send-booking-notification',{body:{action:'decision',booking_id:String(id),booking_type:'driver'}});
+  if(notifyError)console.warn('Driver booking decision notification failed:',notifyError);
+ } catch(notifyError) { console.warn('Driver booking decision notification exception:',notifyError); }
  if(status==='approved')alert('Request approved. The listed trip price is your 100% base payable directly at pickup; the customer pays TourSetu 15% upfront by UPI.');
  const {data}=await db.auth.getUser();await loadRequests(data.user.id);
 }
