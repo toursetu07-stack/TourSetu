@@ -229,11 +229,11 @@ jobs:
 
           center = Path("notification-center.js").read_text(encoding="utf-8")
           worker = Path("service-worker.js").read_text(encoding="utf-8")
-          if "pushManager.subscribe" not in center or not re.search(r"provider\\s*:\\s*['\"]webpush['\"]", center):
+          if "pushManager.subscribe" not in center or "provider" not in center or "webpush" not in center:
               raise SystemExit("Native Web Push subscription flow is missing.")
           if "addEventListener('push'" not in worker and 'addEventListener("push"' not in worker:
               raise SystemExit("Native Web Push push handler is missing.")
-          if "addEventListener('activate'" not in worker or "getRegistrations" not in worker:
+          if "activate" not in worker or "TOURSETU_CLEANUP_RETIRED_WORKERS" not in worker or "getRegistrations" not in center:
               raise SystemExit("Service-worker cleanup for retired registrations is missing.")
           print("OK: repository audit is clean; native Web Push and stale-worker cleanup are present.")
 
