@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
           return "sent";
         } catch (error) {
           const statusCode = Number((error as any)?.statusCode || 0);
-          if (statusCode === 404 || statusCode === 410) {
+          if (statusCode === 403 || statusCode === 404 || statusCode === 410) {
             await admin.from("user_push_subscriptions").delete().eq("id", row.id);
             return "expired";
           }
@@ -119,6 +119,50 @@ Deno.serve(async (req) => {
     console.info("send-booking-notification request received.", { action: body?.action === "decision" ? "decision" : "new_booking", booking_type: String(body?.booking_type || "").toLowerCase(), booking_id_present: Boolean(body?.booking_id) });
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
+
+    if (body?.action === "payment_confirmed") {
+      if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) return json({ error: "A valid booking_id and booking_type are required" }, 400);
+      const { data: adminRecord, error: adminCheckError } = await admin.from("toursetu_admin_users").select("user_id").eq("user_id", callerId).maybeSingle();
+      if (adminCheckError || !adminRecord) return json({ error: "Admin access required" }, 403);
+      let customerId = "", vendorId = "", bookingLabel = "";
+      if (bookingType === "agency") {
+        const { data: booking, error } = await admin.from("agency_package_bookings").select("id,customer_id,agency_id,package_title,payment_status").eq("id", bookingId).eq("payment_status", "confirmed").maybeSingle();
+        if (error) return json({ error: "Could not verify agency commission payment" }, 500);
+        if (!booking) return json({ error: "Agency commission payment is not confirmed" }, 409);
+        customerId = String(booking.customer_id || ""); vendorId = String(booking.agency_id || ""); bookingLabel = booking.package_title || "agency package";
+      } else if (bookingType === "hotel") {
+        const { data: booking, error } = await admin.from("hotel_bookings").select("id,customer_id,hotel_name,room_type,room_category_id,manual_upi_status").eq("id", bookingId).eq("manual_upi_status", "paid").maybeSingle();
+        if (error) return json({ error: "Could not verify hotel commission payment" }, 500);
+        if (!booking) return json({ error: "Hotel commission payment is not confirmed" }, 409);
+        const { data: category, error: categoryError } = await admin.from("room_categories").select("hotel_id").eq("id", booking.room_category_id).maybeSingle();
+        if (categoryError || !category?.hotel_id) return json({ error: "Hotel recipient lookup failed" }, 500);
+        const { data: hotel, error: hotelError } = await admin.from("hotels").select("owner_id").eq("hotel_id", category.hotel_id).maybeSingle();
+        if (hotelError || !hotel?.owner_id) return json({ error: "Hotel owner lookup failed" }, 500);
+        customerId = String(booking.customer_id || ""); vendorId = String(hotel.owner_id);
+        bookingLabel = [booking.hotel_name, booking.room_type].filter(Boolean).join(" — ") || "hotel booking";
+      } else {
+        const { data: booking, error } = await admin.from("driver_service_requests").select("id,customer_id,driver_id,trip_details,utr_status,payment_status").eq("id", bookingId).eq("utr_status", "paid").eq("payment_status", "paid").maybeSingle();
+        if (error) return json({ error: "Could not verify taxi commission payment" }, 500);
+        if (!booking) return json({ error: "Taxi commission payment is not confirmed" }, 409);
+        customerId = String(booking.customer_id || ""); vendorId = String(booking.driver_id || "");
+        const trip = booking.trip_details && typeof booking.trip_details === "object" ? booking.trip_details : {};
+        bookingLabel = [trip.starting_location, trip.tour_destination].filter(Boolean).join(" → ") || "taxi booking";
+      }
+      if (!customerId || !vendorId) return json({ error: "Customer or vendor recipient is missing" }, 422);
+      const results = await Promise.all([...new Set([customerId, vendorId])].map(async recipientId => {
+        const isCustomer = recipientId === customerId;
+        const title = isCustomer ? "✅ TourSetu Commission Payment Confirmed" : "✅ Customer Commission UTR Verified";
+        const message = isCustomer ? `Your 15% TourSetu commission payment for ${bookingLabel} has been verified. Your booking payment is confirmed.` : `The customer's 15% TourSetu commission UTR for ${bookingLabel} has been verified. You can view the booking in your dashboard.`;
+        const targetUrl = isCustomer ? `${appUrl}/signin?tab=customer-bookings` : `${appUrl}/signin?notification=payment&booking_type=${bookingType}&booking_id=${encodeURIComponent(bookingId)}`;
+        const { data: inserted, error: inboxError } = await admin.from("user_notifications").upsert({ user_id: recipientId, event_key: `commission_payment_confirmed:${bookingType}:${bookingId}`, title, body: message, target_url: targetUrl.replace(appUrl, ""), payload: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } }, { onConflict: "user_id,event_key", ignoreDuplicates: true }).select("id");
+        if (inboxError) throw new Error("Could not save commission payment notification.");
+        if (!inserted?.length) return { user_id: recipientId, in_app_saved: false, push_sent: false, duplicate: true };
+        if (!(await isPushAllowed(recipientId))) return { user_id: recipientId, in_app_saved: true, push_sent: false, push_skipped: "user_denied" };
+        const delivery = await deliverWebPush(recipientId, { title, body: message, url: targetUrl, tag: `commission-payment-${bookingType}-${bookingId}`, data: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } });
+        return { user_id: recipientId, in_app_saved: true, push_sent: delivery.sent > 0, push_delivery: delivery };
+      }));
+      return json({ success: true, event: "payment_confirmed", recipients: results });
+    }
 
     if (body?.action === "decision") {
       if (!bookingId || !["agency", "hotel", "driver"].includes(bookingType)) {
