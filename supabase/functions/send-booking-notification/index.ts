@@ -26,9 +26,23 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
     const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
-    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:toursetu07@gmail.com";
+    const configuredVapidSubject = Deno.env.get("VAPID_SUBJECT") || "";
     const requestOrigin = req.headers.get("origin") || "";
     const appUrl = (Deno.env.get("TOURSETU_APP_URL") || requestOrigin || "https://toursetu.in").replace(/\/$/, "");
+    // web-push 3.x validates the subject as an HTTP(S) URL; a mailto: value
+    // can throw before any booking notification is persisted.
+    const vapidSubject = (() => {
+      try {
+        const configured = new URL(configuredVapidSubject);
+        if (configured.protocol === "https:" || configured.protocol === "http:") return configured.toString();
+      } catch { /* use the canonical app origin below */ }
+      try {
+        const fallback = new URL(Deno.env.get("TOURSETU_APP_URL") || "https://toursetu.in");
+        if (fallback.protocol === "https:" || fallback.protocol === "http:") return fallback.origin;
+      } catch { /* use hard-coded canonical HTTPS origin */ }
+      console.warn("VAPID_SUBJECT is not an HTTP(S) URL; using https://toursetu.in.");
+      return "https://toursetu.in";
+    })();
 
     if (!supabaseUrl || !anonKey || !serviceRoleKey) {
       console.error("Missing notification function secrets/config");
@@ -48,8 +62,16 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);
-    if (webPushConfigured) webpush.setVapidDetails(vapidSubject!, vapidPublicKey!, vapidPrivateKey!);
+    let webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
+    if (webPushConfigured) {
+      try {
+        webpush.setVapidDetails(vapidSubject, vapidPublicKey!, vapidPrivateKey!);
+      } catch (vapidError) {
+        // Keep in-app notifications working even if Web Push credentials are invalid.
+        webPushConfigured = false;
+        console.error("VAPID configuration is invalid; native push is disabled for this invocation.", vapidError);
+      }
+    }
 
     // Native push requires explicit per-user consent.
     const isPushAllowed = async (recipientId: string) => {
@@ -94,6 +116,7 @@ Deno.serve(async (req) => {
     };
 
     const body = await req.json();
+    console.info("send-booking-notification request received.", { action: body?.action === "decision" ? "decision" : "new_booking", booking_type: String(body?.booking_type || "").toLowerCase(), booking_id_present: Boolean(body?.booking_id) });
     const bookingId = String(body?.booking_id || "");
     const bookingType = String(body?.booking_type || "").toLowerCase();
 
