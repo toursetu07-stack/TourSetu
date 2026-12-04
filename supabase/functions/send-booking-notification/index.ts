@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);\n    if (webPushConfigured) webpush.setVapidDetails(vapidSubject!, vapidPublicKey!, vapidPrivateKey!);
+    const webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);
+    if (webPushConfigured) webpush.setVapidDetails(vapidSubject!, vapidPublicKey!, vapidPrivateKey!);
 
     // Native push requires explicit per-user consent.
     const isPushAllowed = async (recipientId: string) => {
@@ -62,6 +63,7 @@ Deno.serve(async (req) => {
     };
 
     const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>) => {
+      if (!webPushConfigured) return { sent: 0, expired: 0, failed: 0, skipped: "vapid_not_configured" };
       const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
       if (error) { console.warn("Could not load native push subscriptions:", error); return { sent: 0, expired: 0, failed: 1 }; }
