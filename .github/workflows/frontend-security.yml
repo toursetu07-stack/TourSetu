@@ -212,7 +212,7 @@ jobs:
                   raise SystemExit(f"Security regression: obsolete OneSignal identity hook remains in {path}.")
           if "onesignal-init.js" in driver_html or "cdn.onesignal.com" in driver_html:
               raise SystemExit("Security regression: legacy OneSignal SDK remains on driver page.")
-          if "pushManager.subscribe" not in notification_center or not re.search(r"provider\s*:\s*['"]webpush['"]", notification_center):
+          if "pushManager.subscribe" not in notification_center or ("provider:'webpush'" not in notification_center and 'provider:"webpush"' not in notification_center):
               raise SystemExit("Security regression: native Web Push subscription flow is missing.")
           if "addEventListener('push'" not in worker and 'addEventListener("push"' not in worker:
               raise SystemExit("Security regression: service worker push handler is missing.")
