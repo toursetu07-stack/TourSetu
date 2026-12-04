@@ -115,41 +115,64 @@ function getClient() {
 }
 
 window.sendTourSetuBookingNotification = async function(bookingId, bookingType) {
-    if (!bookingId || !bookingType) return;
+    const id = String(bookingId || '').trim();
+    const type = String(bookingType || '').trim().toLowerCase();
+    if (!id || !['agency', 'hotel', 'driver'].includes(type)) {
+        console.error('[TourSetu notifications] Booking notification skipped: invalid booking reference.', { bookingId, bookingType });
+        return { success: false, reason: 'invalid_booking_reference' };
+    }
     try {
         const client = getClient();
-        if (!client) return;
+        if (!client?.functions?.invoke) {
+            console.error('[TourSetu notifications] Supabase client/functions are unavailable; booking notification was not invoked.', {
+                supabaseUrlConfigured: Boolean(SUPABASE_URL),
+                publishableKeyConfigured: Boolean(SUPABASE_PUBLISHABLE_KEY)
+            });
+            return { success: false, reason: 'supabase_client_unavailable' };
+        }
+        console.info('[TourSetu notifications] Invoking send-booking-notification for new booking.', { bookingType: type, bookingId: id });
         const { data, error } = await client.functions.invoke('send-booking-notification', {
-            body: {
-                booking_id: String(bookingId),
-                booking_type: String(bookingType)
-            }
+            body: { booking_id: id, booking_type: type }
         });
         if (error) {
-            console.warn("Booking push notification failed:", error);
-            return;
+            console.error('[TourSetu notifications] New-booking function invocation failed.', { bookingType: type, bookingId: id, error });
+            return { success: false, error };
         }
-        console.log("🔔 Booking push notification result:", data);
+        console.info('[TourSetu notifications] New-booking function response.', { bookingType: type, bookingId: id, data });
+        return data || { success: true };
     } catch (error) {
-        // Notification failure must never make a successful booking fail.
-        console.warn("Booking push notification exception:", error);
+        console.error('[TourSetu notifications] New-booking invocation threw an exception.', { bookingType: type, bookingId: id, error });
+        return { success: false, error };
     }
 };
 window.sendTourSetuBookingDecisionNotification = async function(bookingId, bookingType) {
-    if (!bookingId || !bookingType) return;
+    const id = String(bookingId || '').trim();
+    const type = String(bookingType || '').trim().toLowerCase();
+    if (!id || !['agency', 'hotel', 'driver'].includes(type)) {
+        console.error('[TourSetu notifications] Decision notification skipped: invalid booking reference.', { bookingId, bookingType });
+        return { success: false, reason: 'invalid_booking_reference' };
+    }
     try {
         const client = getClient();
-        if (!client) return;
+        if (!client?.functions?.invoke) {
+            console.error('[TourSetu notifications] Supabase client/functions are unavailable for booking decision.', { bookingType: type, bookingId: id });
+            return { success: false, reason: 'supabase_client_unavailable' };
+        }
+        console.info('[TourSetu notifications] Invoking send-booking-notification for vendor decision.', { bookingType: type, bookingId: id });
         const { data, error } = await client.functions.invoke('send-booking-notification', {
-            body: { action: 'decision', booking_id: String(bookingId), booking_type: String(bookingType) }
+            body: { action: 'decision', booking_id: id, booking_type: type }
         });
-        if (error) console.warn('Booking decision notification failed:', error);
-        else console.log('🔔 Booking decision notification:', data);
+        if (error) {
+            console.error('[TourSetu notifications] Decision function invocation failed.', { bookingType: type, bookingId: id, error });
+            return { success: false, error };
+        }
+        console.info('[TourSetu notifications] Decision function response.', { bookingType: type, bookingId: id, data });
+        return data || { success: true };
     } catch (error) {
-        console.warn('Booking decision notification exception:', error);
+        console.error('[TourSetu notifications] Decision invocation threw an exception.', { bookingType: type, bookingId: id, error });
+        return { success: false, error };
     }
 };
-
 
 
 /* =========================================================================
@@ -2728,7 +2751,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
         // non-blocking so a push-provider outage cannot cancel the booking.
         const createdHotelBookingId = data?.[0]?.id;
         if (createdHotelBookingId) {
-            void window.sendTourSetuBookingNotification(createdHotelBookingId, 'hotel');
+            await window.sendTourSetuBookingNotification(createdHotelBookingId, 'hotel');
         }
 
         document.getElementById('hotel-booking-modal')?.remove();
@@ -4544,7 +4567,7 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
             agency_id:agencyId,agency_email:agencyEmail,...addonValues
         }]).select('id');
         if(error)throw error;
-        const createdBookingId=data?.[0]?.id;if(createdBookingId)void window.sendTourSetuBookingNotification(createdBookingId,'agency');
+        const createdBookingId=data?.[0]?.id;if(createdBookingId)await window.sendTourSetuBookingNotification(createdBookingId,'agency');
         const commission=Math.round(totalPrice*.15*100)/100;
         alert(`✅ Booking request sent for ${new Date(travelDate).toLocaleDateString('en-IN')}.
 Pickup: ${pickupLocation} at ${pickupTime}
@@ -6838,7 +6861,7 @@ window.processStatusUpdate = async function(bookingId, newStatus, customerId, pa
         if (!Array.isArray(result.data) || result.data.length !== 1 || result.data[0].status !== newStatus) {
             throw new Error('Booking was not updated. It may no longer be awaiting approval.');
         }
-        void window.sendTourSetuBookingDecisionNotification(bookingId, 'agency');
+        await window.sendTourSetuBookingDecisionNotification(bookingId, 'agency');
         if (newStatus === 'approved') sendPushNotification(customerId, 'Booking Approved! ✅', 'Your trip for ' + String(packageTitle || 'your package') + ' has been approved after vehicle, driver and permit details were submitted.');
         else sendPushNotification(customerId, 'Booking Update', 'Your booking request for ' + String(packageTitle || 'your package') + ' was not accepted.');
         window.closeActionModal();
@@ -9795,7 +9818,7 @@ window.approveCustomerHotelBooking = async function(bookingId) {
         });
 
         if (error) throw error;
-        void window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
+        await window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
         alert(
             "✅ Request approved successfully.\n\n" +
@@ -14429,6 +14452,7 @@ window.openHotelBookingApproval =
                 throw error;
             }
 
+            await window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
             alert(
                 "Booking approved successfully."
@@ -14503,6 +14527,7 @@ window.denyHotelBookingRequest =
                 throw error;
             }
 
+            await window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
             alert(
                 "Booking request denied."
@@ -14805,6 +14830,7 @@ window.confirmHotelBookingApproval =
                 throw error;
             }
 
+            await window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
             const modal =
                 document.getElementById(
@@ -14956,6 +14982,7 @@ window.denyHotelBookingRequest =
                 throw updateError;
             }
 
+            await window.sendTourSetuBookingDecisionNotification(bookingId, 'hotel');
 
             alert(
                 "❌ Booking request denied successfully."
@@ -15708,7 +15735,7 @@ function openTaxiBookingForm(vehicle){
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:pickupTime24?dateField.input.value+'T'+pickupTime24:null,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
             const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
             if(error)throw error;
-            if(createdTaxiRequest?.id)void window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver');
+            if(createdTaxiRequest?.id)await window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver');
             overlay.remove();alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
             const taxiRadio=document.querySelector('input[name="search-type"][value="taxi"]');if(taxiRadio)taxiRadio.checked=true;await window.renderCustomerRequests();
         }catch(e){alert(e.message||'Unable to send taxi request.');submit.disabled=false;submit.textContent='Send Taxi Request';}
