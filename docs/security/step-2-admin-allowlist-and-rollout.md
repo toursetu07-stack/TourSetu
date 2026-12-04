@@ -33,4 +33,4 @@ Do not use an email address, editable user metadata, or a guessed UUID. Only a t
 
 ## CSP rollout
 
-All executable inline script blocks found in the HTML pages were moved to same-origin external JavaScript. CSP is switched to enforcement and `require-trusted-types-for 'script'` is removed for now. The allowlist includes the currently referenced Supabase, OneSignal, Razorpay, Google Fonts, jsDelivr, OpenStreetMap/OSRM, Unsplash and Pexels origins. Verify authentication, driver dashboard, public navigation/contact demo, hotel/agency dashboards, OneSignal and Razorpay checkout in the deploy preview before merge.
+All executable inline script blocks found in the HTML pages were moved to same-origin external JavaScript. CSP is switched to enforcement and `require-trusted-types-for 'script'` is removed for now. The allowlist includes the currently referenced Supabase, Razorpay, Google Fonts, jsDelivr, OpenStreetMap/OSRM, Unsplash and Pexels origins. Verify authentication, driver dashboard, public navigation/contact demo, hotel/agency dashboards and Razorpay checkout in the deploy preview before merge.
