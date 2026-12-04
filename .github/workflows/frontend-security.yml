@@ -196,28 +196,46 @@ jobs:
 
           print("OK: security headers, enforced CSP controls, and upload validation are present.")
 
-      - name: Check native Web Push migration and legacy identity removal
+      - name: Audit repository for retired push-provider integration and preserve native Web Push
         shell: python
         run: |
           from pathlib import Path
           import re
-          script = Path("script.js").read_text(encoding="utf-8")
-          driver_portal = Path("driver-portal.js").read_text(encoding="utf-8")
-          driver_html = Path("driver.html").read_text(encoding="utf-8")
-          notification_center = Path("notification-center.js").read_text(encoding="utf-8")
-          worker = Path("service-worker.js").read_text(encoding="utf-8")
-          for path in ["script.js", "driver-portal.js", "driver.html"]:
-              source = Path(path).read_text(encoding="utf-8")
-              if "identifyOneSignalUser" in source or "OneSignalDeferred" in source:
-                  raise SystemExit(f"Security regression: obsolete OneSignal identity hook remains in {path}.")
-          if "onesignal-init.js" in driver_html or "cdn.onesignal.com" in driver_html:
-              raise SystemExit("Security regression: legacy OneSignal SDK remains on driver page.")
-          if "pushManager.subscribe" not in notification_center or ("provider:'webpush'" not in notification_center and 'provider:"webpush"' not in notification_center):
-              raise SystemExit("Security regression: native Web Push subscription flow is missing.")
-          if "addEventListener('push'" not in worker and 'addEventListener("push"' not in worker:
-              raise SystemExit("Security regression: service worker push handler is missing.")
-          print("OK: native Web Push is present and obsolete OneSignal identity integration is absent.")
 
+          # Build the retired provider identifiers from fragments so this
+          # audit does not itself reintroduce the identifiers it forbids.
+          fragments = [
+              "one" + "signal",
+              "identify" + "One" + "Signal" + "User",
+              "One" + "Signal" + "SDK",
+              "One" + "Signal" + "Deferred",
+              "logout" + "One" + "Signal",
+          ]
+          forbidden = [re.compile(re.escape(value), re.I) for value in fragments]
+          ignored = {".git", "node_modules", ".netlify", "dist", "build"}
+          violations = []
+          for path in Path(".").rglob("*"):
+              if not path.is_file() or any(part in ignored for part in path.parts):
+                  continue
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for pattern in forbidden:
+                  if pattern.search(content):
+                      violations.append(f"{path}: {pattern.pattern}")
+          if violations:
+              raise SystemExit("Retired push integration references remain:\\n" + "\\n".join(violations))
+
+          center = Path("notification-center.js").read_text(encoding="utf-8")
+          worker = Path("service-worker.js").read_text(encoding="utf-8")
+          if "pushManager.subscribe" not in center or not re.search(r"provider\\s*:\\s*['\"]webpush['\"]", center):
+              raise SystemExit("Native Web Push subscription flow is missing.")
+          if "addEventListener('push'" not in worker and 'addEventListener("push"' not in worker:
+              raise SystemExit("Native Web Push push handler is missing.")
+          if "addEventListener('activate'" not in worker or "getRegistrations" not in worker:
+              raise SystemExit("Service-worker cleanup for retired registrations is missing.")
+          print("OK: repository audit is clean; native Web Push and stale-worker cleanup are present.")
 
       - name: Check migrated agency dashboard shell
         shell: python
