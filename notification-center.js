@@ -1,7 +1,7 @@
 /* TourSetu native browser Web Push + in-app notification inbox. */
 (()=>{'use strict';
 const ROOT='toursetu-notification-center',STYLE='toursetu-notification-center-style';
-const VAPID_PUBLIC_KEY='BGVSQO-w2tTcfNfasDtFfSFVnetPIULwdYZM_sgVv_X9Bw-xBy8cIY0gOdLeWNl_ZX_HYxhEkIYC0S-WIYYBan0';let db=null,user=null,bookingChannel=null,refreshTimer=null,refreshBusy=false;
+const VAPID_PUBLIC_KEY='BBAQWjG2AAOQ4AR30hecc651jTM5Eh_3MMhobAcvFCTvDUMxwL9Yqh10ypG0VVU8VHbO-OTphaNzL8-GxHCSWFe';let db=null,user=null,bookingChannel=null,refreshTimer=null,refreshBusy=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function getDb(){try{return typeof window.getClient==='function'?window.getClient():(window.__toursetuSupabaseClient||window.supabaseClient||window.supabase||window._supabase||null)}catch(_){return null}}
 function base64UrlToBytes(value){const padding='='.repeat((4-value.length%4)%4);const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
