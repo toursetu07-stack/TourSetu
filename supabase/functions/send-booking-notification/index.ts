@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const requestOrigin = req.headers.get("origin") || "";
     const appUrl = (Deno.env.get("TOURSETU_APP_URL") || requestOrigin || "https://toursetu.in").replace(/\/$/, "");
 
-    if (!supabaseUrl || !anonKey || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
       console.error("Missing notification function secrets/config");
       return json({ error: "Notification service is not configured." }, 500);
     }
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+    const webPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);\n    if (webPushConfigured) webpush.setVapidDetails(vapidSubject!, vapidPublicKey!, vapidPrivateKey!);
 
     // Native push requires explicit per-user consent.
     const isPushAllowed = async (recipientId: string) => {
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>) => {
       const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
-      if (error) throw new Error("Could not load native push subscriptions.");
+      if (error) { console.warn("Could not load native push subscriptions:", error); return { sent: 0, expired: 0, failed: 1 }; }
       const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
       const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
         try {
