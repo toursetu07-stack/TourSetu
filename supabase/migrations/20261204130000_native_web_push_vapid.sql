@@ -1,4 +1,4 @@
--- Native Web Push endpoint and encryption keys; legacy OneSignal rows remain readable.
+-- Native Web Push endpoint and encryption keys.
 alter table public.user_push_subscriptions
   add column if not exists endpoint text,
   add column if not exists p256dh text,

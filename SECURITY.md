@@ -10,7 +10,7 @@ Use GitHub's private vulnerability reporting for TourSetu when available, or con
 - security impact,
 - and the affected commit/version.
 
-Do not include passwords, access tokens, Supabase secret keys, OneSignal REST keys, or other credentials in the report.
+Do not include passwords, access tokens, Supabase secret keys, push-provider API keys, or other credentials in the report.
 
 ## Security baseline
 

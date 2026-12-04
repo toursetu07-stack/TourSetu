@@ -2,7 +2,7 @@
 create table if not exists public.user_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  provider text not null default 'onesignal' check (provider in ('onesignal')),
+  provider text not null default 'webpush' check (provider = 'webpush'),
   subscription_id text not null,
   subscription_token text,
   user_agent text,
