@@ -2917,8 +2917,7 @@ window.confirmHotelCancellation =
 
         const finalConfirm = confirm(
             "Cancellation confirmation:\n\n" +
-            "15% TourSetu Platform Commission, which is non-refundable once the booking is confirmed " +
-            "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\n\n" +
+            "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\\n\\n" +
             "Do you want to continue?"
         );
 
@@ -4542,8 +4541,7 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
             package_id:packageId,package_title:packageTitle,customer_id:user.id,customer_email:user.email,
             customer_address:pickupLocation+' | Preferred pickup time: '+pickupTime,customer_phone:phone,travel_date:travelDate,
             selected_vehicles:selectedVehicles.join(', '),total_price:Number(totalPrice.toFixed(2)),status:'pending',
-            agency_id:agencyId,agency_email:agencyEmail,pickup_km_rate:0,pickup_distance_km:0,pickup_distance_charge:0,
-            pickup_distance_origin:null,pickup_distance_destination:null,...addonValues
+            agency_id:agencyId,agency_email:agencyEmail,...addonValues
         }]).select('id');
         if(error)throw error;
         const createdBookingId=data?.[0]?.id;if(createdBookingId)void window.sendTourSetuBookingNotification(createdBookingId,'agency');
