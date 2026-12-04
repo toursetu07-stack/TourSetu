@@ -4970,9 +4970,19 @@ window.showPackageDetails = function(pEncoded) {
         ...destinations.filter(Boolean)
     ].join(' ➔ ');
 
-    const tourDays = Math.max(1, Number.parseInt(p.tour_days, 10) || 1);
+    const readPositiveDurationDays = (...values) => {
+        for (const value of values) {
+            if (value === null || value === undefined || value === '') continue;
+            const match = String(value).trim().match(/\d+(?:\.\d+)?/);
+            if (!match) continue;
+            const days = Math.ceil(Number(match[0]));
+            if (Number.isFinite(days) && days > 0) return days;
+        }
+        return 1;
+    };
+    const tourDays = readPositiveDurationDays(p.days, p.duration_days, p.nights, p.tour_days);
     const today = new Date();
-    const minStr = today.toISOString().split('T')[0];
+    const minStr = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
 
     const wrapper = tourSetuCreateElement('div');
     tourSetuSetStyles(wrapper, 'text-align:left;font-family:Inter,sans-serif;');
@@ -5061,15 +5071,26 @@ window.showPackageDetails = function(pEncoded) {
         const input = document.getElementById('cust-travel-date');
         const output = document.getElementById('tour-end-date-display');
         if (!input || !output) return;
-        const base = new Date(input.value + 'T00:00:00');
-        if (Number.isNaN(base.getTime())) {
+        const parts = input.value.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(part => !Number.isInteger(part)) ||
+            parts[0] < 1000 || parts[1] < 1 || parts[1] > 12 || parts[2] < 1 || parts[2] > 31) {
             output.textContent = 'Select a valid start date';
             return;
         }
-        base.setDate(base.getDate() + Math.max(0, Number(days) - 1));
-        output.textContent = base.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        // Use UTC calendar arithmetic on date-only values to avoid timezone/DST shifts.
+        const base = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+        if (base.getUTCFullYear() !== parts[0] || base.getUTCMonth() !== parts[1] - 1 || base.getUTCDate() !== parts[2]) {
+            output.textContent = 'Select a valid start date';
+            return;
+        }
+        const duration = readPositiveDurationDays(days);
+        base.setUTCDate(base.getUTCDate() + duration - 1);
+        const endDate = new Date(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate());
+        output.textContent = endDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     };
 
+    // Populate immediately when the modal opens; change events keep it in sync.
+    window.updateTourEndDate(tourDays);
     dateInput.addEventListener('change', function() {
         window.updateTourEndDate(tourDays);
         if (typeof window.updateLivePrice === 'function') window.updateLivePrice();
