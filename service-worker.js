@@ -9,11 +9,33 @@ self.addEventListener('activate', event => {
     await self.clients.claim();
   })());
 });
-self.addEventListener('push',event=>{
- let payload={};try{payload=event.data?event.data.json():{}}catch(_){payload={body:event.data?.text?.()||''}}
- const title=String(payload.title||'TourSetu notification');
- const options={body:String(payload.body||'You have a new update.'),data:{url:payload.url||payload.target_url||'/signin',...(payload.data||{})},tag:payload.tag||'toursetu-'+(payload.data?.booking_id||Date.now()),renotify:false};
- event.waitUntil(self.registration.showNotification(title,options));
+self.addEventListener('push', event => {
+  const notificationPromise = (async () => {
+    let payload = {};
+    if (event.data) {
+      try {
+        payload = event.data.json();
+      } catch (_) {
+        const rawText = event.data.text();
+        try { payload = JSON.parse(rawText); }
+        catch (_) { payload = { body: rawText }; }
+      }
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) payload = { body: String(payload ?? '') };
+    const data = payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data) ? payload.data : {};
+    const title = String(payload.title || 'TourSetu notification');
+    const options = {
+      body: String(payload.body || 'You have a new update.'),
+      icon: '/assets/toursetu-logo.svg',
+      badge: '/assets/toursetu-logo.svg',
+      tag: String(payload.tag || 'toursetu-' + (data.booking_id || Date.now())),
+      requireInteraction: true,
+      renotify: false,
+      data: { url: payload.url || payload.target_url || '/signin', ...data }
+    };
+    await self.registration.showNotification(title, options);
+  })();
+  event.waitUntil(notificationPromise);
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();const target=event.notification.data?.url||'/signin';const url=new URL(target,self.location.origin);if(url.origin!==self.location.origin)return;
