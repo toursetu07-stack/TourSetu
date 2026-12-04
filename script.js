@@ -176,7 +176,7 @@ function agencyPartnerTermsHtml() {
         '<h3>4. Payout Settlement & Commission</h3>' +
         '<p>Payouts for completed trips will be processed to the operator\'s registered business bank account after deduction of the agreed TourSetu platform commission fee, subject to successful customer check-in and service delivery.</p>' +
         '<h3>5. Platform Commission & Transaction Fees</h3>' +
-        '<p>Operator confirms that it is ready to pay <strong>15% TourSetu platform commission</strong> from the total package price for bookings generated through the TourSetu marketplace. The <strong>2% gateway transaction fee plus applicable GST on that gateway fee</strong> is deducted separately from the customer payment/package amount before the agency payout is calculated; it is <strong>not deducted from the 15% platform commission</strong>. If the booking came through a referral, the referral reward is paid from TourSetu\'s platform commission.</p>' +
+        '<p>Operator confirms that it is ready to pay <strong>15% TourSetu platform commission</strong> from the total package price for bookings generated through the TourSetu marketplace. The vendor receives 100% of the approved base price directly from the customer at trip start. The 15% TourSetu platform commission is paid separately online via UPI to confirm the booking. If the booking came through a referral, the referral reward is paid from TourSetu\'s platform commission.</p>' +
         '<h3>6. Customer Respect, Conduct & Service-Failure Penalty</h3>' +
         '<p>The Operator is responsible for the conduct of its drivers, guides, coordinators, staff, and any other personnel assigned to a TourSetu booking. Fighting, abusive language, threats, harassment, intimidation, deliberate disrespect, or other serious misconduct toward a customer is strictly prohibited.</p>' +
         '<p>If a customer complaint regarding such misconduct is reported and, after TourSetu review of the available evidence and circumstances, the complaint is found to be substantiated, the Operator will receive <strong>only 20% of the applicable booking amount as the Operator settlement/commission for that affected booking, and 80% of the booking amount will be refunded to the customer</strong>. This remedy is in addition to any further account action that may be appropriate under TourSetu policies.</p>' +
@@ -2801,8 +2801,7 @@ window.openHotelCancellationModal = function(bookingId) {
                     <div style="margin-top:8px;">
                         I agree to the Cancellation & Refund Policy.
                         I understand that in case of cancellation, a
-                        non-refundable amount of <b>18%</b> (15% TourSetu Platform Commission, non-refundable once the booking is confirmed)
-                        will be deducted from my total refund.
+                        15% TourSetu Platform Commission is non-refundable once the booking is confirmed.
                     </div>
                 </div>
 
@@ -3032,7 +3031,7 @@ window.confirmHotelCancellation =
                 "Customer cancelled this Registered Hotel booking. " +
                 "Cancellation & Refund Policy accepted. " +
                 "A 15% TourSetu Platform Commission " +
-                "(2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) " +
+                "15% TourSetu Platform Commission, non-refundable once the booking is confirmed " +
                 "will be deducted from the total refund.";
 
 
@@ -4357,7 +4356,7 @@ window.simulatePayment = async function(bookingId) {
 };
 
 window.cancelBookingWithPenalty = async function(id) {
-    const disclaimer = "In case of cancellation, a non-refundable amount of 18% (2% Gateway + GST on transaction fee + 15% Service & Facilitation Fee) will be deducted from your total fund.\n\nDo you agree to proceed with the cancellation?";
+    const disclaimer = "The 15% TourSetu Platform Commission is non-refundable once the booking is confirmed.\n\nDo you agree to proceed with the cancellation?";
     
     if (!confirm(disclaimer)) return;
 
