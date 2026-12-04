@@ -107,6 +107,21 @@ Deno.serve(async (req) => {
       url = `${appUrl}?notification=booking&booking_type=hotel&booking_id=${encodeURIComponent(booking.id)}`;
     }
 
+    // Persist a server-authored inbox entry before attempting push delivery.
+    // The event key makes client retries idempotent.
+    const { error: inboxError } = await admin.from("user_notifications").upsert({
+      user_id: targetUserId,
+      event_key: `booking_request:${bookingType}:${bookingId}`,
+      title,
+      body: message,
+      target_url: url.replace(appUrl, ""),
+      payload: { type: "booking_request", booking_type: bookingType, booking_id: bookingId },
+    }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
+    if (inboxError) {
+      console.error("Could not persist booking notification:", inboxError);
+      return json({ error: "Could not save booking notification." }, 500);
+    }
+
     const oneSignalResponse = await fetch("https://onesignal.com/api/v1/notifications", {
       method: "POST",
       headers: {
