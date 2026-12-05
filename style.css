@@ -993,3 +993,76 @@ pre, code {
   #customer-pkg-list .compact-request-card .compact-request-details { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px 9px !important; }
   #customer-pkg-list .compact-request-card button { white-space: normal; }
 }
+
+/* Customer request cards: compact, consistent desktop/mobile layout */
+#customer-pkg-list .compact-request-card {
+  min-width: 0;
+  padding: 11px !important;
+  margin-bottom: 10px;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px rgba(15,23,42,.045) !important;
+  line-height: 1.35;
+}
+#customer-pkg-list .compact-request-card h3 { font-size: 15px !important; line-height: 1.3; margin: 0 0 3px !important; }
+#customer-pkg-list .request-card-topline { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; min-width:0; }
+#customer-pkg-list .request-card-identity { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
+#customer-pkg-list .request-card-id { color:#64748b; font-size:10px; font-weight:800; white-space:nowrap; flex:0 0 auto; }
+#customer-pkg-list .request-card-meta {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:7px 10px !important;
+  margin:8px 0 !important;
+  padding:8px 9px !important;
+  border-radius:8px;
+  background:#f8fafc;
+  min-width:0;
+}
+#customer-pkg-list .request-card-meta-item { display:flex; flex-direction:column; gap:2px; min-width:0; }
+#customer-pkg-list .request-card-meta-item small { color:#778397; font-size:9px; line-height:1.2; font-weight:800; letter-spacing:.025em; }
+#customer-pkg-list .request-card-meta-item strong { color:#273449; font-size:12px; line-height:1.25; font-weight:750; overflow-wrap:anywhere; }
+#customer-pkg-list .request-card-meta-item strong.request-card-money,
+#customer-pkg-list .request-card-money,
+#customer-pkg-list .request-card-meta > div > div:last-child {
+  white-space:nowrap !important;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:normal !important;
+  word-break:keep-all !important;
+}
+#customer-pkg-list .request-card-badges { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:6px 0; }
+#customer-pkg-list .request-card-pill { display:inline-flex; align-items:center; border-radius:20px; padding:4px 8px; font-size:9px; line-height:1.15; font-weight:850; white-space:nowrap; }
+#customer-pkg-list .request-card-pill.is-positive { background:#e9f8ef; color:#167344; }
+#customer-pkg-list .request-card-pill.is-negative { background:#fff0f0; color:#b42318; }
+#customer-pkg-list .request-card-pill.is-pending { background:#fff6e5; color:#925b12; }
+#customer-pkg-list .request-card-pill.is-neutral { background:#eef2f6; color:#475467; }
+#customer-pkg-list .request-card-note { margin:5px 0 !important; padding:6px 8px !important; border-radius:7px; font-size:11px !important; line-height:1.35 !important; }
+#customer-pkg-list .request-card-contact { margin:5px 0 !important; padding:6px 8px; border-radius:7px; background:#f8fafc; color:#475467; font-size:10px !important; line-height:1.3 !important; font-weight:700; overflow-wrap:anywhere; }
+#customer-pkg-list .request-card-actions { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:6px; flex-wrap:wrap; margin-top:6px; }
+#customer-pkg-list .request-card-primary-action,
+#customer-pkg-list .request-card-secondary-action { width:auto !important; min-height:30px; padding:7px 10px !important; border:0; border-radius:7px; color:#fff; font-size:10px !important; line-height:1.15; font-weight:850; cursor:pointer; white-space:nowrap; }
+#customer-pkg-list .request-card-primary-action { background:#15965b; }
+#customer-pkg-list .request-card-secondary-action { background:#e34d4d; }
+#customer-pkg-list .request-card-payment-hint { min-width:0; flex:1 1 180px; color:#64748b; font-size:10px; }
+#customer-pkg-list .hotel-request-card .compact-request-details { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:7px !important; padding:8px !important; margin:8px 0 !important; }
+#customer-pkg-list .hotel-request-card .compact-request-details > div { min-width:0; }
+#customer-pkg-list .hotel-request-card .compact-request-details > div > div:first-child { font-size:9px !important; color:#778397 !important; }
+#customer-pkg-list .hotel-request-card .compact-request-details > div > div:last-child { font-size:12px !important; font-weight:750 !important; }
+#customer-pkg-list .agency-request-card .agency-request-meta { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#customer-pkg-list .agency-request-card .agency-request-meta > div { min-width:0; margin:0 !important; line-height:1.3; }
+#customer-pkg-list .agency-request-card .agency-request-meta > div { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+#customer-pkg-list .agency-request-card .compact-agency-status { margin-top:6px !important; padding:7px 9px !important; }
+#customer-pkg-list .agency-request-card .compact-agency-status p { font-size:11px !important; margin:0 0 2px !important; }
+#customer-pkg-list .agency-request-card .compact-agency-status small { font-size:10px; line-height:1.3; }
+#customer-pkg-list .agency-request-card .request-card-base-price { margin-top:5px !important; padding:6px 8px !important; font-size:10px !important; }
+#customer-pkg-list .taxi-request-card .taxi-request-meta { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#customer-pkg-list .taxi-request-card .request-card-topline > .request-card-identity > span { padding:3px 7px !important; font-size:9px !important; }
+#customer-pkg-list .compact-request-card button { width:auto; }
+@media (max-width:600px) {
+  #customer-pkg-list .compact-request-card { padding:9px !important; }
+  #customer-pkg-list .request-card-meta,
+  #customer-pkg-list .hotel-request-card .compact-request-details { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:7px 8px !important; }
+  #customer-pkg-list .agency-request-card .agency-request-meta,
+  #customer-pkg-list .taxi-request-card .taxi-request-meta { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  #customer-pkg-list .request-card-topline { gap:6px; }
+  #customer-pkg-list .request-card-primary-action,
+  #customer-pkg-list .request-card-secondary-action { white-space:normal; }
+}
