@@ -531,17 +531,17 @@ function customerMarketplaceTermsHtml() {
     return `
         <h2>📄 Marketplace Terms & Conditions</h2>
         <h3>Marketplace Intermediary Role</h3>
-        <p>Customer acknowledges that TourSetu is an intermediary technology marketplace connecting travelers directly with verified Uttarakhand-based local tour operators and hotels. TourSetu does not directly own or operate transport vehicles or hotels.</p>
+        <p>TourSetu is a technology marketplace connecting travelers with participating Uttarakhand tour operators, Registered Hotels, and Independent Taxi providers. TourSetu acts as an intermediary and does not itself own or operate the listed tours, hotel properties, rooms, or taxi vehicles. Each provider remains responsible for its own service, permits, staff, vehicle/property standards, and on-ground execution.</p>
         <h3>1. Booking & Fare Accuracy</h3>
         <p>All tour package prices are dynamically calculated based on base package rates and selected pickup location distances within Uttarakhand. Final estimated fares are binding upon booking confirmation.</p>
-        <h3>2. Cancellation & Refund Policy</h3>
-        <p>Cancellations made 15+ days prior to the journey start date are eligible for a partial refund as per the booked operator's policy. The platform facilitation/service fee is non-refundable.</p>
-        <h3>3. Safety & On-Ground Execution</h3>
-        <p>Operational execution (vehicle quality, driver conduct, and itinerary adherence) is the direct responsibility of the booked Asset-Owned Integrated Tour Operator. Passengers must comply with local safety and hill-driving guidelines.</p>
-        <h3>4. Customer Protection Against Operator Misconduct</h3>
-        <p>If a TourSetu tour operator, driver, guide, coordinator, staff member, or other assigned representative fights with, threatens, harasses, abuses, intimidates, or seriously disrespects the customer, the customer may report the incident to TourSetu with the available evidence.</p>
-        <p>If TourSetu reviews the complaint and finds the misconduct substantiated, <strong>80% of the affected booking amount will be refunded to the customer, while the operator will receive only 20% as the applicable settlement/commission for that affected booking</strong>. Further action may also be taken against the operator under TourSetu policies.</p>
-        <p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by providing relevant messages, photos, videos, call records, or other available evidence.</p>
+        <h3>2. Cancellation, Refund &amp; Platform Commission</h3>
+        <p>Cancellation eligibility and any refund of the vendor's base fare or hotel amount follow the applicable provider policy and the cancellation terms shown at booking. The 15% TourSetu Platform Commission is a separate facilitation charge, paid by UPI with a 12-digit UTR and subject to admin verification; it is non-refundable once the booking is confirmed, except where applicable law or a substantiated misconduct remedy requires otherwise. The vendor base fare/room amount remains payable to the provider as shown in the booking breakdown.</p>
+        <h3>3. Safety &amp; On-Ground Execution</h3>
+        <p>Tour operators are responsible for tour planning, itinerary delivery, guides, and assigned staff; Registered Hotels are responsible for property safety, room readiness, hygiene, and their staff; and Independent Taxi providers are responsible for vehicle roadworthiness, valid permits and insurance, driver conduct, and safe pickup/drop execution. TourSetu facilitates discovery and booking as an intermediary but does not replace each provider's on-ground responsibilities. Travelers must follow reasonable property, vehicle, and local safety instructions.</p>
+        <h3>4. Misconduct Reports, Review &amp; Customer Protection</h3>
+        <p>Customers may report serious misconduct by a tour operator, hotel, independent taxi provider, driver, guide, coordinator, staff member, or other assigned representative, including threats, harassment, abuse, intimidation, fighting, or deliberate disrespect. TourSetu will review the complaint and available evidence, which may include booking records, messages, photographs, videos, or other relevant material, and may seek a response from the provider.</p>
+        <p>Where the incident is substantiated after review, the affected booking amount will be settled on an <strong>80% customer refund / 20% provider settlement</strong> basis. This is an incident-specific remedy, subject to evidence, the circumstances, and applicable law; it does not replace ordinary cancellation terms or automatically apply to unsubstantiated complaints. TourSetu may also take appropriate provider-account action.</p>
+        <p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by providing relevant evidence.</p>
         <h3>5. Natural Calamities & Force Majeure</h3>
         <p>In cases of landslides, extreme weather, road blockages, or government-mandated Yatra halts (especially on Char Dham routes), TourSetu and the operator reserve the right to modify itineraries or reschedule trips.</p>
     `;
@@ -3531,7 +3531,7 @@ if (selectedType === 'hotel') {
         labelEl.style.cssText = 'font-size:11px;color:#888;font-weight:bold;';
         const valueEl = document.createElement('div');
         valueEl.textContent = prefix + String(value ?? 'N/A');
-        valueEl.style.cssText = 'margin-top:5px;color:' + valueColor + ';font-weight:bold;';
+        valueEl.style.cssText = 'margin-top:2px;color:' + valueColor + ';font-weight:bold;white-space:nowrap;';
         box.append(labelEl, valueEl);
         parent.appendChild(box);
     };
@@ -3581,8 +3581,8 @@ if (selectedType === 'hotel') {
             ['unpaid', 'pending'].includes(paymentStatus);
 
         const card = document.createElement('div');
-        card.className = 'card';
-        card.style.cssText = 'background:white;padding:25px;border-left:5px solid ' + bookingStatusColor + ';position:relative;box-shadow:0 4px 15px rgba(0,0,0,0.05);border-radius:15px;';
+        card.className = 'card compact-request-card hotel-request-card';
+        card.style.cssText = 'background:white;padding:14px;border-left:5px solid ' + bookingStatusColor + ';position:relative;box-shadow:0 4px 15px rgba(0,0,0,0.05);border-radius:15px;';
 
         const header = document.createElement('div');
         header.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:15px;';
@@ -3619,7 +3619,8 @@ if (selectedType === 'hotel') {
         card.appendChild(header);
 
         const details = document.createElement('div');
-        details.style.cssText = 'margin-top:20px;padding:18px;border-radius:10px;background:#f8f9fa;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;';
+        details.className = 'compact-request-details';
+        details.style.cssText = 'margin-top:10px;padding:10px;border-radius:9px;background:#f8f9fa;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px;';
         appendField(details, 'CHECK-IN DATE', b.check_in_date, '#2d3436', '📅 ');
         appendField(details, 'CHECK-OUT DATE', b.check_out_date, '#2d3436', '📅 ');
         appendField(details, 'ROOMS BOOKED', roomsBooked, '#2d3436', '🛏️ ');
@@ -3627,20 +3628,24 @@ if (selectedType === 'hotel') {
         card.appendChild(details);
 
         const statuses = document.createElement('div');
-        statuses.style.cssText = 'margin-top:15px;display:flex;gap:10px;flex-wrap:wrap;';
+        statuses.className = 'compact-request-statuses';
+        statuses.style.cssText = 'margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;';
         const bookingStatusBox = document.createElement('div');
-        bookingStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:10px;padding:10px 15px;';
+        bookingStatusBox.className = 'compact-status-pill';
+        bookingStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
         appendField(bookingStatusBox, 'BOOKING STATUS', bookingStatus.toUpperCase(), bookingStatusColor);
         const paymentStatusBox = document.createElement('div');
-        paymentStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:10px;padding:10px 15px;';
+        paymentStatusBox.className = 'compact-status-pill';
+        paymentStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
         appendField(paymentStatusBox, 'PAYMENT STATUS', paymentStatus.toUpperCase(), paymentStatusColor);
         statuses.append(bookingStatusBox, paymentStatusBox);
         card.appendChild(statuses);
 
         const contactBox = document.createElement('div');
-        contactBox.style.cssText = 'margin-top:15px;padding:14px;border:1px solid #dbe5ee;border-radius:10px;background:#f8fafc;display:grid;gap:7px;font-size:13px;';
+        contactBox.className = 'compact-contact-row';
+        contactBox.style.cssText = 'margin-top:9px;padding:9px 11px;border:1px solid #dbe5ee;border-radius:9px;background:#f8fafc;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;';
         const contactHeading = document.createElement('b');
-        contactHeading.textContent = '🔒 Contact exchange';
+        contactHeading.textContent = contacts?.is_shared ? '🔓 Contacts unlocked — 15% commission verified' : '🔒 Contacts locked — unlock after 15% commission verification';
         const customerContact = document.createElement('div');
         customerContact.textContent = 'Customer: ' + (contacts?.is_shared ? contacts.customer_phone : 'Not shared');
         const hotelContact = document.createElement('div');
@@ -3650,19 +3655,20 @@ if (selectedType === 'hotel') {
 
         if (b.owner_message) {
             appendInfoBox(card, '🏨 Hotel Update', b.owner_message, {
-                css: 'margin-top:18px;background:#eef7ff;border:1px solid #b9dcff;padding:15px;border-radius:10px;color:#24557a;font-size:13px;line-height:1.6;'
+                css: 'margin-top:9px;background:#eef7ff;border:1px solid #b9dcff;padding:9px 11px;border-radius:9px;color:#24557a;font-size:12px;line-height:1.45;'
             });
         }
 
         if (showPaymentButton) {
             const paymentBox = document.createElement('div');
-            paymentBox.style.cssText = 'margin-top:18px;background:#f0fff4;border:1px solid #2ecc71;padding:18px;border-radius:10px;';
+            paymentBox.className = 'compact-payment-actions';
+            paymentBox.style.cssText = 'margin-top:9px;background:#f0fff4;border:1px solid #2ecc71;padding:10px;border-radius:9px;';
             const accepted = document.createElement('div');
             accepted.textContent = '✅ REQUEST ACCEPTED';
             accepted.style.cssText = 'color:#27ae60;font-weight:bold;font-size:14px;';
             const paymentText = document.createElement('p');
             paymentText.textContent = 'Request accepted. Now you can do payment. After successful payment, your room booking will be completed.';
-            paymentText.style.cssText = 'margin:8px 0;color:#2d3436;font-size:13px;';
+            paymentText.style.cssText = 'margin:4px 0;color:#2d3436;font-size:12px;';
             paymentBox.append(accepted, paymentText);
 
             if (b.payment_contact_number) {
@@ -3683,7 +3689,7 @@ if (selectedType === 'hotel') {
             payBtn.dataset.hotelRequestAction = 'payment';
             payBtn.dataset.bookingId = String(b.id || '');
             payBtn.textContent = '💳 PROCEED TO PAYMENT';
-            payBtn.style.cssText = 'width:100%;margin-top:12px;background:#2ecc71;color:white;border:none;padding:12px;border-radius:8px;font-weight:bold;cursor:pointer;';
+            payBtn.style.cssText = 'width:auto;max-width:100%;margin-top:7px;background:#2ecc71;color:white;border:none;padding:8px 12px;border-radius:7px;font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;';
             paymentBox.appendChild(payBtn);
             card.appendChild(paymentBox);
         }
@@ -3852,8 +3858,8 @@ if (selectedType === 'hotel') {
         else if(hasSubmittedUtr&&!paid)friendlyStatus='15% COMMISSION SUBMITTED — ADMIN VERIFICATION';
 
         const card=document.createElement('div');
-        card.className='card';
-        card.style.cssText='background:#fff;padding:25px;border-left:5px solid '+statusColor+';position:relative;box-shadow:0 4px 15px rgba(0,0,0,.05);border-radius:15px;';
+        card.className='card compact-request-card agency-request-card';
+        card.style.cssText='background:#fff;padding:14px;border-left:5px solid '+statusColor+';position:relative;box-shadow:0 4px 15px rgba(0,0,0,.05);border-radius:15px;';
 
         const header=document.createElement('div');
         header.style.cssText='display:flex;justify-content:space-between;align-items:flex-start;gap:15px;';
@@ -3899,7 +3905,8 @@ if (selectedType === 'hotel') {
         card.appendChild(header);
 
         const statusPanel=document.createElement('div');
-        statusPanel.style.cssText='margin-top:20px;padding:15px;border-radius:10px;text-align:center;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
+        statusPanel.className='compact-agency-status';
+        statusPanel.style.cssText='margin-top:9px;padding:9px 11px;border-radius:9px;text-align:left;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
 
         if(paid){
             appendAgencyText(statusPanel,'p','✅ AGENCY CONTACT REVEALED','margin:0 0 5px;color:#27ae60;font-weight:bold;font-size:12px;');
@@ -3935,8 +3942,8 @@ if (selectedType === 'hotel') {
         if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
             const balanceNotice=document.createElement('div');
             balanceNotice.setAttribute('role','status');
-            balanceNotice.style.cssText='margin-top:14px;padding:15px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:12px;color:#064e3b;font-size:14px;line-height:1.55;';
-            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:15px;margin-bottom:5px;';
+            balanceNotice.style.cssText='margin-top:9px;padding:9px 11px;background:#ecfdf5;border:1px solid #10b981;border-radius:9px;color:#064e3b;font-size:12px;line-height:1.4;';
+            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:13px;margin-bottom:3px;white-space:nowrap;';
             const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.cssText='display:block;font-weight:700;';
             balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
         }
@@ -15815,16 +15822,16 @@ async function renderTaxiCustomerRequests(){
     container.replaceChildren();
     data.forEach(r=>{
         const t=r.trip_details||{},status=String(r.status||'pending').toLowerCase(),contacts=contactByRequest.get(r.id)||{};
-        const card=document.createElement('article');card.className='card';card.style.cssText='background:#fff;padding:22px;border-radius:14px;border:1px solid #eee;box-shadow:0 4px 15px rgba(0,0,0,.05);';
+        const card=document.createElement('article');card.className='card';card.className='card compact-request-card taxi-request-card';card.style.cssText='background:#fff;padding:13px;border-radius:12px;border:1px solid #eee;box-shadow:0 3px 10px rgba(0,0,0,.04);';
         const h=document.createElement('h3');h.textContent=(t.vehicle_type||'Taxi')+' · '+(t.vehicle_model||'Vehicle');h.style.margin='0 0 8px;';
         const badge=document.createElement('span');badge.textContent=status==='pending'?'Waiting for taxi approval':status==='approved'?'Taxi Approved':status==='denied'?'Denied':status==='cancelled'?'Cancelled':status.toUpperCase();
         badge.style.cssText='display:inline-block;padding:6px 11px;border-radius:20px;background:'+(status==='approved'?'#e8f7ee':status==='denied'?'#ffe9e9':status==='cancelled'?'#eef1f3':'#fff4df')+';color:'+(status==='approved'?'#187443':status==='denied'?'#b42318':status==='cancelled'?'#475467':'#9a5a1c')+';font-size:11px;font-weight:900;';
-        const details=document.createElement('p');details.textContent='Pickup: '+(t.pickup||'—')+' · Drop: '+(t.drop||'—')+' · Date: '+(t.travel_date||'—')+' · Driver: '+(t.driver_name||'Driver')+' · Starting Location: '+(t.starting_location||'—')+' · Fare estimate: ₹'+Number(t.fare_estimate||0).toLocaleString('en-IN');details.style.cssText='color:#64748b;font-size:13px;line-height:1.7;';
-        const contactLine=document.createElement('p');contactLine.textContent=contacts.is_shared&&contacts.driver_phone?'Driver Contact: '+contacts.driver_phone:'Contact: Not shared';contactLine.style.cssText='margin:0 0 14px;color:'+(contacts.is_shared&&contacts.driver_phone?'#166534':'#92400e')+';font-size:13px;font-weight:800;';
+        const details=document.createElement('p');details.textContent='Pickup: '+(t.pickup||'—')+' · Drop: '+(t.drop||'—')+' · Date: '+(t.travel_date||'—')+' · Driver: '+(t.driver_name||'Driver')+' · Starting Location: '+(t.starting_location||'—')+' · Fare estimate: ₹'+Number(t.fare_estimate||0).toLocaleString('en-IN');details.style.cssText='color:#64748b;font-size:12px;line-height:1.45;margin:8px 0;overflow-wrap:anywhere;';
+        const contactLine=document.createElement('p');contactLine.textContent=contacts.is_shared&&contacts.driver_phone?'Driver Contact (15% commission verified): '+contacts.driver_phone:'Driver contact locked — unlock after 15% commission verification';contactLine.style.cssText='margin:0 0 8px;color:'+(contacts.is_shared&&contacts.driver_phone?'#166534':'#92400e')+';font-size:12px;font-weight:800;';
         card.append(h,badge,details,contactLine);
-        const actions=document.createElement('div');actions.style.cssText='display:flex;gap:9px;flex-wrap:wrap;';
+        const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;';
         if(status==='pending'||status==='approved'){
-            const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='border:0;border-radius:8px;padding:10px 14px;background:#ef4444;color:#fff;font-weight:800;cursor:pointer;';
+            const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
             cancel.addEventListener('click',async()=>{
                 if(!confirm('Are you sure you want to cancel this taxi request?'))return;
                 const {error:cancelError}=await client.from('driver_service_requests').update({status:'cancelled'}).eq('id',r.id).eq('customer_id',user.id);
@@ -15832,7 +15839,7 @@ async function renderTaxiCustomerRequests(){
             });actions.appendChild(cancel);
         }
         if(status==='approved'){
-            const pay=document.createElement('button');pay.type='button';pay.textContent='Do Payment / Pay Now';pay.style.cssText='border:0;border-radius:8px;padding:10px 14px;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;';
+            const pay=document.createElement('button');pay.type='button';pay.textContent='Do Payment / Pay Now';pay.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#16a34a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
             pay.addEventListener('click',()=>alert('Taxi request is approved. Secure taxi checkout is not configured yet; no payment has been taken.'));
             actions.appendChild(pay);
         }
