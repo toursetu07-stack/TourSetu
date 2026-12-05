@@ -206,11 +206,11 @@ window.sendTourSetuBookingDecisionNotification = async function(bookingId, booki
    ========================================================================= */
 const REFERRAL_STORAGE_KEY = 'toursetu_referral_code';
 
-const CUSTOMER_TERMS_VERSION = '2026-12-04-v3';
+const CUSTOMER_TERMS_VERSION = '2026-12-05-v4';
 
 const AGENCY_TERMS_VERSION = '2026-12-04-v6';
 
-const CUSTOMER_PRIVACY_VERSION = '2026-10-02-v1';
+const CUSTOMER_PRIVACY_VERSION = '2026-12-05-v2';
 
 function agencyPartnerTermsHtml() {
     return '<h2>📄 TourSetu Partner Terms & Conditions</h2>' +
@@ -242,7 +242,7 @@ async function ensureAgencyTermsAccepted(user) {
         app.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7f6;padding:20px;box-sizing:border-box;font-family:Inter,sans-serif;"><div style="background:#fff;max-width:560px;width:100%;padding:30px;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.12);text-align:center;"><h2 style="margin-top:0;color:#2d3436;">Unable to load Partner Terms & Conditions</h2><p style="color:#636e72;line-height:1.6;">Please try again. Your Agency Dashboard will remain locked until the current Partner Terms & Conditions are successfully recorded.</p><button data-ts-csp-click="location.reload()" style="background:#ff9f43;color:#fff;border:0;padding:12px 24px;border-radius:8px;font-weight:800;cursor:pointer;">TRY AGAIN</button><button data-ts-csp-click="handleLogout()" style="margin-left:8px;background:#2d3436;color:#fff;border:0;padding:12px 24px;border-radius:8px;font-weight:800;cursor:pointer;">LOGOUT</button></div></div>';
         return false;
     }
-    if (data) return true;
+    if (data?.terms_version === CUSTOMER_TERMS_VERSION) return true;
     const existingMenu = document.getElementById('toursetu-utility-menu-root');
     if (existingMenu) existingMenu.remove();
     app.style.maxWidth = '100%';
@@ -335,16 +335,18 @@ window.acceptAgencyPartnerTerms = async function (...args) {
 function customerPrivacyPolicyHtml() {
     return `
         <h2>🔒 TourSetu Privacy Policy</h2>
-        <h3>Information We Collect</h3>
-        <p>We collect your name, phone number, email address, journey dates, pickup address, and number of passengers to facilitate seamless booking execution.</p>
-        <h3>1. Location Data Usage</h3>
-        <p>Real-time location data (or selected pickup city) is accessed strictly to calculate accurate distance-based pricing via Google Maps API and to coordinate pickup with your assigned operator.</p>
-        <h3>2. Data Sharing with Operators</h3>
-        <p>Your contact details and pickup location are shared exclusively with the booked Asset-Owned Integrated Tour Operator and assigned driver for operational execution.</p>
-        <h3>3. Third-Party Processing</h3>
-        <p>Payment details are processed securely through RBI-compliant third-party payment gateways (e.g., Razorpay/Paytm). TourSetu does not store your raw credit/debit card credentials or UPI PINs.</p>
-        <h3>4. Data Protection & No-Sale Guarantee</h3>
-        <p>Your personal data is stored on encrypted servers and will never be sold, rented, or traded to third-party marketing agencies.</p>
+<h3>Information We Collect</h3>
+<p>We collect your name, phone number, email address, trip/stay dates, pickup/check-in details, guest/passenger count, and payment/UTR verification details needed to process and coordinate bookings.</p>
+<h3>1. Location Data Usage</h3>
+<p>Location data or selected pickup/destination locations are used to calculate distance-based estimates and coordinate pickup or arrival with your booked provider.</p>
+<h3>2. Data Sharing with Providers</h3>
+<p>Booking details and contact information are shared with the relevant Tour Operator, Registered Hotel, or Independent Taxi provider to fulfill your booking, with contact visibility unlocked once the 15% platform commission is verified as applicable.</p>
+<h3>3. Payment &amp; UTR Verification</h3>
+<p>15% platform commission payments are submitted through UPI and verified using transaction reference/UTR details alongside booking records. TourSetu does not store raw UPI PINs or card security credentials.</p>
+<h3>4. Data Protection &amp; No-Sale Guarantee</h3>
+<p>We use reasonable technical safeguards to protect user data and do not sell, rent, or trade personal data to third-party marketing brokers.</p>
+<h3>5. Retention, Deletion &amp; Support</h3>
+<p>Booking and transaction records are retained as needed for service fulfillment, accounting, dispute review, and legal compliance. For privacy questions, account deactivation, or data deletion requests, contact <a href="mailto:toursetu07@gmail.com">toursetu07@gmail.com</a>.</p>
     `;
 }
 
@@ -509,7 +511,7 @@ window.acceptCustomerPrivacyPolicy = async function() {
 
     const { error } = await client
         .from('customer_privacy_acceptances')
-        .insert({ user_id: user.id, policy_version: CUSTOMER_PRIVACY_VERSION });
+        .upsert({ user_id: user.id, policy_version: CUSTOMER_PRIVACY_VERSION, accepted_at: new Date().toISOString() }, { onConflict: 'user_id' });
 
     if (error) {
         console.error('Customer privacy policy acceptance save failed:', error);
@@ -529,21 +531,21 @@ window.acceptCustomerPrivacyPolicy = async function() {
 
 function customerMarketplaceTermsHtml() {
     return `
-        <h2>📄 Marketplace Terms & Conditions</h2>
-        <h3>Marketplace Intermediary Role</h3>
-        <p>TourSetu is a technology marketplace connecting travelers with participating Uttarakhand tour operators, Registered Hotels, and Independent Taxi providers. TourSetu acts as an intermediary and does not itself own or operate the listed tours, hotel properties, rooms, or taxi vehicles. Each provider remains responsible for its own service, permits, staff, vehicle/property standards, and on-ground execution.</p>
-        <h3>1. Booking & Fare Accuracy</h3>
-        <p>All tour package prices are dynamically calculated based on base package rates and selected pickup location distances within Uttarakhand. Final estimated fares are binding upon booking confirmation.</p>
-        <h3>2. Cancellation, Refund &amp; Platform Commission</h3>
-        <p>Cancellation eligibility and any refund of the vendor's base fare or hotel amount follow the applicable provider policy and the cancellation terms shown at booking. The 15% TourSetu Platform Commission is a separate facilitation charge, paid by UPI with a 12-digit UTR and subject to admin verification; it is non-refundable once the booking is confirmed, except where applicable law or a substantiated misconduct remedy requires otherwise. The vendor base fare/room amount remains payable to the provider as shown in the booking breakdown.</p>
-        <h3>3. Safety &amp; On-Ground Execution</h3>
-        <p>Tour operators are responsible for tour planning, itinerary delivery, guides, and assigned staff; Registered Hotels are responsible for property safety, room readiness, hygiene, and their staff; and Independent Taxi providers are responsible for vehicle roadworthiness, valid permits and insurance, driver conduct, and safe pickup/drop execution. TourSetu facilitates discovery and booking as an intermediary but does not replace each provider's on-ground responsibilities. Travelers must follow reasonable property, vehicle, and local safety instructions.</p>
-        <h3>4. Misconduct Reports, Review &amp; Customer Protection</h3>
-        <p>Customers may report serious misconduct by a tour operator, hotel, independent taxi provider, driver, guide, coordinator, staff member, or other assigned representative, including threats, harassment, abuse, intimidation, fighting, or deliberate disrespect. TourSetu will review the complaint and available evidence, which may include booking records, messages, photographs, videos, or other relevant material, and may seek a response from the provider.</p>
-        <p>Where the incident is substantiated after review, the affected booking amount will be settled on an <strong>80% customer refund / 20% provider settlement</strong> basis. This is an incident-specific remedy, subject to evidence, the circumstances, and applicable law; it does not replace ordinary cancellation terms or automatically apply to unsubstantiated complaints. TourSetu may also take appropriate provider-account action.</p>
-        <p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by providing relevant evidence.</p>
-        <h3>5. Natural Calamities & Force Majeure</h3>
-        <p>In cases of landslides, extreme weather, road blockages, or government-mandated Yatra halts (especially on Char Dham routes), TourSetu and the operator reserve the right to modify itineraries or reschedule trips.</p>
+        <h2>📄 Marketplace Terms &amp; Conditions</h2>
+<h3>Marketplace Intermediary Role</h3>
+<p>TourSetu is a technology marketplace connecting travelers with participating Uttarakhand tour operators, Registered Hotels, and Independent Taxi providers. TourSetu acts as an intermediary and does not itself own or operate the listed tours, hotel properties, rooms, or taxi vehicles. Each provider remains responsible for its own service, permits, staff, vehicle/property standards, and on-ground execution.</p>
+<h3>1. Booking &amp; Fare Accuracy</h3>
+<p>Tour package prices, hotel room rates, and taxi fares are calculated based on applicable base rates, selected dates/guests/rooms, and pickup distances within Uttarakhand. Final estimated fares and applicable charges are shown at booking confirmation.</p>
+<h3>2. Cancellation, Refund &amp; Platform Commission</h3>
+<p>Cancellation eligibility and any refund of the vendor's base fare or room amount follow the applicable provider policy and the terms shown at booking. The 15% TourSetu Platform Commission is a separate facilitation charge, submitted via UPI with a 12-digit UTR and subject to verification; once a booking is confirmed, the platform commission is non-refundable except where applicable law or a substantiated misconduct remedy requires otherwise.</p>
+<h3>3. Safety &amp; On-Ground Execution</h3>
+<p>Tour operators are responsible for tour planning, itinerary delivery, guides, and assigned staff; Registered Hotels are responsible for property safety, room readiness, hygiene, and their staff; and Independent Taxi providers are responsible for vehicle roadworthiness, valid permits and insurance, driver conduct, and safe pickup/drop execution. TourSetu facilitates discovery and booking as an intermediary and does not replace each provider's on-ground responsibilities. Travelers must follow reasonable property, vehicle, and local safety instructions.</p>
+<h3>4. Misconduct Reports, Review &amp; Customer Protection</h3>
+<p>Customers may report serious misconduct by a tour operator, hotel, independent taxi provider, driver, guide, coordinator, staff member, or other assigned representative, including threats, harassment, abuse, intimidation, fighting, or deliberate disrespect. TourSetu will review the complaint and available evidence—such as booking records, messages, photographs, videos, or call details—and may seek a response from the provider.</p>
+<p>Where an incident is substantiated after review, the affected booking amount will be settled on an 80% customer refund / 20% provider settlement basis. This remedy depends on review findings, evidence, and applicable law; it does not replace standard cancellation rules or apply automatically to unsubstantiated claims. TourSetu may also take account or listing action against a provider found at fault.</p>
+<p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by sharing relevant evidence.</p>
+<h3>5. Natural Calamities &amp; Force Majeure</h3>
+<p>In cases of landslides, extreme weather, road blockages, or government-mandated Yatra halts (especially on Char Dham routes), TourSetu and the relevant provider reserve the right to modify itineraries, adjust schedules, or reschedule trips.</p>
     `;
 }
 
@@ -794,7 +796,7 @@ window.openTourSetuLegalPanel = function(type) {
             '<div style="padding:14px;background:#f8f9fa;border-radius:12px;font-size:12px;color:#555;"><b>Example — Agency:</b> ₹10,000 payment → 15% platform commission = ₹1,500 → 10% of ₹1,500 = <b>₹150 referral earning for User A</b>.<br><br><b>Example — Hotel:</b> ₹10,000 payment → 4% platform commission = ₹400 → 10% of ₹400 = <b>₹40 referral earning for User A</b>.</div>' +
             '<h3 style="margin-bottom:8px;">Referral Rules</h3><ul style="font-size:12px;color:#555;line-height:1.7;"><li>Referral attribution is linked to the referral code used by User B.</li><li>The reward is created only for an eligible paid booking.</li><li>A booking can create the referral reward only once.</li><li>Referral earnings are recorded in the platform ledger; actual payout/withdrawal is subject to TourSetu payout rules and availability.</li><li>Self-referrals are not eligible.</li></ul>' +
         '</div>',
-        terms: window.currentTourSetuUser?.user_metadata?.role === 'agency' ? agencyPartnerTermsHtml() : customerMarketplaceTermsHtml(),
+        terms: customerMarketplaceTermsHtml(),
         privacy: customerPrivacyPolicyHtml()
     };
     const modal=document.createElement('div');
