@@ -3608,32 +3608,18 @@ if (selectedType === 'hotel') {
         field('ROOMS',roomsBooked);
         field('TOTAL',money(totalAmount),'request-card-money');
         card.appendChild(meta);
-        const badges=document.createElement('div');
-        badges.className='request-card-badges';
-        const pill=(label,value,kind)=>{
-            const p=document.createElement('span');p.className='request-card-pill '+kind;p.textContent=label+': '+value;badges.appendChild(p);
-        };
-        pill('BOOKING',denied?'DENIED':cancelled?'CANCELLED':approved?'APPROVED':'PENDING',denied||cancelled?'is-negative':approved?'is-positive':'is-pending');
-        pill('BASE PAYMENT',paid?'PAID':paymentStatus.toUpperCase(),paid?'is-positive':'is-neutral');
-        pill('15% COMMISSION',contacts?.is_shared?'PAID / VERIFIED':commissionState==='pending_verification'?'VERIFYING':'UNPAID',contacts?.is_shared?'is-positive':'is-pending');
-        card.appendChild(badges);
         const note=document.createElement('div');
         note.className='request-card-note';
-        if(denied) note.textContent='Request declined'+(b.owner_message?' · '+String(b.owner_message):'');
-        else if(cancelled) note.textContent='Booking cancelled'+(b.cancellation_reason?' · '+String(b.cancellation_reason):'');
-        else if(showPaymentButton) note.textContent='Hotel accepted your request. Complete the next payment step below.';
-        else if(approved) note.textContent=contacts?.is_shared?'Contacts unlocked after commission verification.':'Approved · contact details unlock after 15% commission verification.';
-        else note.textContent='Waiting for hotel approval.';
-        if(b.owner_message&&!denied&&!cancelled) note.textContent+=' · '+String(b.owner_message);
+        const bookingLabel=denied?'Request declined':cancelled?'Booking cancelled':approved?'Hotel approved':'Waiting for hotel approval';
+        const commissionText=approved?(contacts?.is_shared?'15% commission verified':commissionState==='pending_verification'?'15% commission verification pending':'15% commission not verified'):'';
+        note.textContent=[bookingLabel,commissionText,b.owner_message?String(b.owner_message):''].filter(Boolean).join(' · ');
         card.appendChild(note);
-        const contactsLine=document.createElement('div');
-        contactsLine.className='request-card-contact';
         if(contacts?.is_shared){
-            contactsLine.textContent='🔓 Customer: '+(contacts.customer_phone||'—')+'  ·  Hotel: '+(contacts.owner_phone||'—');
-        }else{
-            contactsLine.textContent='🔒 Customer / hotel contact details unlock after 15% commission verification.';
+            const contactsLine=document.createElement('div');
+            contactsLine.className='request-card-contact';
+            contactsLine.textContent='Customer: '+(contacts.customer_phone||'—')+' · Hotel: '+(contacts.owner_phone||'—');
+            card.appendChild(contactsLine);
         }
-        card.appendChild(contactsLine);
         if(showPaymentButton){
             const payRow=document.createElement('div');payRow.className='request-card-actions';
             if(b.payment_contact_number||b.payment_instructions){
@@ -3824,49 +3810,25 @@ if (selectedType === 'hotel') {
 
         const statusPanel=document.createElement('div');
         statusPanel.className='compact-agency-status request-card-note';
-        statusPanel.style.cssText='margin-top:9px;padding:9px 11px;border-radius:9px;text-align:left;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
-
-        if(paid){
-            appendAgencyText(statusPanel,'p','✅ AGENCY CONTACT REVEALED — 15% COMMISSION VERIFIED','margin:0 0 5px;color:#27ae60;font-weight:bold;font-size:12px;');
-            appendAgencyText(statusPanel,'h2',b.agency_contact||'Contact info missing','margin:0;color:#2d3436;');
-            appendAgencyText(statusPanel,'small','Call now to coordinate your trip!','color:#666;');
-        }else if(cancelled){
-            appendAgencyText(statusPanel,'p','🚫 BOOKING CANCELLED','margin:0;color:#ff7675;font-weight:bold;');
-            appendAgencyText(statusPanel,'small','You cancelled this trip request.');
-        }else if(denied){
-            appendAgencyText(statusPanel,'p','❌ REQUEST DECLINED','margin:0;color:#d63031;font-weight:bold;');
-            appendAgencyText(statusPanel,'small','The travel agency has denied this booking request.');
-        }else{
-            if(hasSubmittedUtr&&!paid){
-                appendAgencyText(statusPanel,'p','🟠 UTR Submitted — Waiting for Admin Verification','margin:0 0 6px;color:#b45309;font-weight:900;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your 12-digit UTR has been received. Please wait for admin verification.','color:#7c5b2e;line-height:1.5;');
-            }else if(status==='pending' && !approved){
-                appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% commission payment.','color:#7c5b2e;line-height:1.5;');
-            }else{
-                appendAgencyText(statusPanel,'p','🔒 AGENCY CONTACT LOCKED','margin:0;color:#636e72;font-size:13px;');
-                appendAgencyText(statusPanel,'small',hasSubmittedUtr?'15% commission UTR submitted; waiting for admin verification.':'Unlocks only after the 15% commission is verified and marked paid.');
-            }
-            if(approved){
-                const paymentButton=document.createElement('button');
-                paymentButton.type='button';
-                paymentButton.dataset.agencyRequestAction='payment';
-                paymentButton.dataset.bookingId=String(b.id||'');
-                paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION (₹'+platformCommissionAmount.toLocaleString('en-IN')+')';
-                paymentButton.style.cssText='margin-top:10px;background:#2ecc71;color:#fff;width:100%;padding:10px;border:0;border-radius:5px;cursor:pointer;font-weight:bold;';
-                statusPanel.appendChild(paymentButton);
-            }
+        statusPanel.style.cssText='margin-top:6px;text-align:left;';
+        const statusLine=document.createElement('p');
+        statusLine.style.cssText='margin:0;font-size:12px;font-weight:800;line-height:1.4;color:'+(paid?'#187443':denied||cancelled?'#b42318':'#7c5b2e')+';';
+        if(paid) statusLine.textContent='Commission verified · Agency contact: '+String(b.agency_contact||'Contact unavailable');
+        else if(cancelled) statusLine.textContent='Booking cancelled';
+        else if(denied) statusLine.textContent='Request declined';
+        else if(hasSubmittedUtr) statusLine.textContent='12-digit UTR submitted · awaiting admin verification';
+        else if(approved) statusLine.textContent='Agency approved · 15% commission payment required to unlock contact';
+        else statusLine.textContent='Waiting for agency approval';
+        statusPanel.appendChild(statusLine);
+        if(approved&&!paid){
+            const paymentButton=document.createElement('button');
+            paymentButton.type='button';
+            paymentButton.dataset.agencyRequestAction='payment';
+            paymentButton.dataset.bookingId=String(b.id||'');
+            paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION ('+moneyInr(platformCommissionAmount)+')';
+            paymentButton.style.cssText='margin-top:7px;background:#2ecc71;color:#fff;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:800;';
+            statusPanel.appendChild(paymentButton);
         }
-        if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
-            const balanceNotice=document.createElement('div');
-            balanceNotice.setAttribute('role','status');
-            balanceNotice.classList.add('request-card-base-price');
-            balanceNotice.style.cssText='margin-top:9px;padding:9px 11px;background:#ecfdf5;border:1px solid #10b981;border-radius:9px;color:#064e3b;font-size:12px;line-height:1.4;';
-            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:13px;margin-bottom:3px;white-space:nowrap;';
-            const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.cssText='display:block;font-weight:700;';
-            balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
-        }
-
         card.appendChild(statusPanel);
         return card;
     };
