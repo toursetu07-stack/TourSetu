@@ -4568,14 +4568,17 @@ async function calculatePackagePickupDistance(packageStartLocation, customerPick
 
 window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,agencyEmail,submitButton){
     const unlock = () => { if (submitButton) { submitButton.disabled = false; submitButton.textContent = 'SEND BOOKING REQUEST'; } };
-    const client=getClient(), {data:{user}}=await client.auth.getUser();
+    const client=getClient();
+    let user = null;
+    try { const authResult = await client.auth.getUser(); user = authResult.data?.user || null; if (authResult.error) throw authResult.error; }
+    catch (error) { unlock(); alert('❌ ' + (error?.message || 'Unable to verify your login.')); return; }
     if(!user){unlock();alert("❌ Please login again before sending a booking request.");return;}
     const pickupLocation=document.getElementById('cust-pickup-location')?.value.trim()||'';
     const pickupTime=document.getElementById('cust-pickup-time')?.value||'';
     const phone=document.getElementById('cust-phone')?.value.trim()||'';
     const travelDate=document.getElementById('cust-travel-date')?.value||'';
     if(!pickupLocation||!pickupTime||!phone||!travelDate){unlock();alert("❌ Enter exact pickup location, preferred pickup time, travel date and 10-digit mobile number.");return;}
-    if(!/^[6-9]\d{9}$/.test(phone)){alert("❌ Please enter a valid 10-digit mobile number.");return;}
+    if(!/^[6-9]\d{9}$/.test(phone)){unlock();alert("❌ Please enter a valid 10-digit mobile number.");return;}
     const policy=document.getElementById('policy-consent');
     if(policy&&!policy.checked){unlock();alert("❌ Please accept the Cancellation & Refund Policy.");return;}
     let totalPrice=0;
@@ -4598,14 +4601,14 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
         if(error)throw error;
         const createdBookingId=data?.[0]?.id;
         const commission=Math.round(totalPrice*.15*100)/100;
+        window.openCustomerRequestsAfterBooking('agency');
         alert(`✅ Booking request sent for ${new Date(travelDate).toLocaleDateString('en-IN')}.
 Pickup: ${pickupLocation} at ${pickupTime}
 Vendor base: ₹${totalPrice.toLocaleString('en-IN')}
 TourSetu commission (+15%): ₹${commission.toLocaleString('en-IN')}
 Estimated customer total: ₹${(totalPrice+commission).toLocaleString('en-IN')}`);
-        document.getElementById('detail-modal').style.display='none';
-        if(typeof window.renderCustomerRequests==='function')window.renderCustomerRequests();
-    }catch(e){console.error("Booking save error:",e);alert("❌ "+e.message);}
+        if (createdBookingId) void window.sendTourSetuBookingNotification(createdBookingId, 'agency').catch(error => console.error('Agency booking push failed in background:', error));
+    }catch(e){console.error("Booking save error:",e);unlock();alert("❌ "+e.message);}
 };
 
 // 7. MATCHING & CARD RENDERING — XSS-safe DOM implementation
