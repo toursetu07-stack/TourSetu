@@ -3802,8 +3802,8 @@ if (selectedType === 'hotel') {
             if(Number(b.vaishno_pitthu_price)>0)vaishno.push('🎒 Pithoo ('+Number(b.vaishno_pitthu_price)+')');
             if(vaishno.length)appendAgencyText(meta,'div','⛰️ Vaishno Devi Trek Selected: '+vaishno.join(' '),'margin-top:5px;color:#2980b9;font-size:12px;');
         }
-        appendAgencyText(meta,'div','Status: '+friendlyStatus,'margin-top:2px;font-weight:bold;color:'+statusColor+';');
         identity.appendChild(meta);
+        appendAgencyText(identity,'small','Booking ID: '+String(b.id||'').slice(0,8).toUpperCase(),'color:#64748b;font-size:10px;font-weight:800;');
 
         const actions=document.createElement('div');
         actions.className='request-card-header-actions';
