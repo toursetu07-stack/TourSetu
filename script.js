@@ -206,11 +206,11 @@ window.sendTourSetuBookingDecisionNotification = async function(bookingId, booki
    ========================================================================= */
 const REFERRAL_STORAGE_KEY = 'toursetu_referral_code';
 
-const CUSTOMER_TERMS_VERSION = '2026-12-05-v4';
+const CUSTOMER_TERMS_VERSION = '2026-12-04-v3';
 
 const AGENCY_TERMS_VERSION = '2026-12-04-v6';
 
-const CUSTOMER_PRIVACY_VERSION = '2026-12-05-v2';
+const CUSTOMER_PRIVACY_VERSION = '2026-10-02-v1';
 
 function agencyPartnerTermsHtml() {
     return '<h2>📄 TourSetu Partner Terms & Conditions</h2>' +
@@ -242,7 +242,7 @@ async function ensureAgencyTermsAccepted(user) {
         app.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7f6;padding:20px;box-sizing:border-box;font-family:Inter,sans-serif;"><div style="background:#fff;max-width:560px;width:100%;padding:30px;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.12);text-align:center;"><h2 style="margin-top:0;color:#2d3436;">Unable to load Partner Terms & Conditions</h2><p style="color:#636e72;line-height:1.6;">Please try again. Your Agency Dashboard will remain locked until the current Partner Terms & Conditions are successfully recorded.</p><button data-ts-csp-click="location.reload()" style="background:#ff9f43;color:#fff;border:0;padding:12px 24px;border-radius:8px;font-weight:800;cursor:pointer;">TRY AGAIN</button><button data-ts-csp-click="handleLogout()" style="margin-left:8px;background:#2d3436;color:#fff;border:0;padding:12px 24px;border-radius:8px;font-weight:800;cursor:pointer;">LOGOUT</button></div></div>';
         return false;
     }
-    if (data?.terms_version === CUSTOMER_TERMS_VERSION) return true;
+    if (data) return true;
     const existingMenu = document.getElementById('toursetu-utility-menu-root');
     if (existingMenu) existingMenu.remove();
     app.style.maxWidth = '100%';
@@ -511,7 +511,7 @@ window.acceptCustomerPrivacyPolicy = async function() {
 
     const { error } = await client
         .from('customer_privacy_acceptances')
-        .upsert({ user_id: user.id, policy_version: CUSTOMER_PRIVACY_VERSION, accepted_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        .insert({ user_id: user.id, policy_version: CUSTOMER_PRIVACY_VERSION });
 
     if (error) {
         console.error('Customer privacy policy acceptance save failed:', error);
