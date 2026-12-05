@@ -3637,8 +3637,14 @@ if (selectedType === 'hotel') {
         const paymentStatusBox = document.createElement('div');
         paymentStatusBox.className = 'compact-status-pill';
         paymentStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
-        appendField(paymentStatusBox, 'PAYMENT STATUS', paymentStatus.toUpperCase(), paymentStatusColor);
-        statuses.append(bookingStatusBox, paymentStatusBox);
+        appendField(paymentStatusBox, 'BASE PAYMENT', paymentStatus.toUpperCase(), paymentStatusColor);
+        const commissionStatusBox = document.createElement('div');
+        commissionStatusBox.className = 'compact-status-pill';
+        const commissionStatus = String(b.manual_upi_status || 'not_submitted').toLowerCase();
+        const commissionLabel = contacts?.is_shared ? 'VERIFIED / PAID' : commissionStatus === 'pending_verification' ? 'PENDING VERIFICATION' : commissionStatus.replace(/_/g, ' ').toUpperCase();
+        commissionStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
+        appendField(commissionStatusBox, '15% COMMISSION', commissionLabel, contacts?.is_shared ? '#16803c' : '#9a5a1c');
+        statuses.append(bookingStatusBox, paymentStatusBox, commissionStatusBox);
         card.appendChild(statuses);
 
         const contactBox = document.createElement('div');
@@ -3835,8 +3841,8 @@ if (selectedType === 'hotel') {
         const b=booking||{};
         const status=String(b.status||'pending').toLowerCase();
         const approved=status==='approved'||status==='confirmed';
-        const paid=status==='paid';
         const utrState=String(ledger?.payment_status||'').toLowerCase();
+        const paid=status==='paid'||['confirmed','verified','paid'].includes(utrState);
         const hasSubmittedUtr=!!String(ledger?.utr_number||'').trim()||['pending_verification','utr_submitted','confirmed','verified','paid'].includes(utrState)||['paid','utr_submitted','pending_verification'].includes(status);
         const vendorBaseAmount=Number(ledger?.vendor_base_price ?? b.total_price ?? 0);
         const platformCommissionAmount=Number(ledger?.platform_token_amount ?? Math.round(vendorBaseAmount*.15*100)/100);
@@ -3909,7 +3915,7 @@ if (selectedType === 'hotel') {
         statusPanel.style.cssText='margin-top:9px;padding:9px 11px;border-radius:9px;text-align:left;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
 
         if(paid){
-            appendAgencyText(statusPanel,'p','✅ AGENCY CONTACT REVEALED','margin:0 0 5px;color:#27ae60;font-weight:bold;font-size:12px;');
+            appendAgencyText(statusPanel,'p','✅ AGENCY CONTACT REVEALED — 15% COMMISSION VERIFIED','margin:0 0 5px;color:#27ae60;font-weight:bold;font-size:12px;');
             appendAgencyText(statusPanel,'h2',b.agency_contact||'Contact info missing','margin:0;color:#2d3436;');
             appendAgencyText(statusPanel,'small','Call now to coordinate your trip!','color:#666;');
         }else if(cancelled){
@@ -3926,8 +3932,8 @@ if (selectedType === 'hotel') {
                 appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
                 appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% commission payment.','color:#7c5b2e;line-height:1.5;');
             }else{
-                appendAgencyText(statusPanel,'p','🔒 Contact Details Locked','margin:0;color:#636e72;font-size:13px;');
-                appendAgencyText(statusPanel,'small','Available only after payment is confirmed');
+                appendAgencyText(statusPanel,'p','🔒 AGENCY CONTACT LOCKED','margin:0;color:#636e72;font-size:13px;');
+                appendAgencyText(statusPanel,'small',hasSubmittedUtr?'15% commission UTR submitted; waiting for admin verification.':'Unlocks only after the 15% commission is verified and marked paid.');
             }
             if(approved){
                 const paymentButton=document.createElement('button');
