@@ -65,7 +65,7 @@
         docs.push(...await Promise.all(paths.filter(x=>x[1]).map(x=>doc(x[0]==='Vehicle photo'?'driver-vehicle-photos':'driver-verification-documents',x[1],x[0]))));
         if(v.vehicle_photo_path)photos.push(await photo(v.vehicle_photo_path,'Vehicle photo'));
       }
-      const paths=[['Identity document',row.id_document_path],['PAN document',row.pan_document_path],['Driving licence front',row.licence_front_path],['Driving licence back',row.licence_back_path],['Police verification',row.police_verification_path],['Bank proof',row.bank_proof_path],['Car RC',row.car_rc_url],['Car Insurance',row.car_insurance_url],['Car Front Photo',row.car_front_photo_url],['Car Back Photo',row.car_back_photo_url],['Car Number Plate Photo',row.car_number_plate_photo_url]];
+      const paths=[['Government ID',row.id_document_path],['PAN document',row.pan_document_path],['Driving licence front',row.licence_front_path],['Driving licence back',row.licence_back_path],['Police verification',row.police_verification_path],['Bank proof',row.bank_proof_path],['Car RC',row.car_rc_url],['Car Insurance',row.car_insurance_url],['Car Front Photo',row.car_front_photo_url],['Car Back Photo',row.car_back_photo_url],['Car Number Plate Photo',row.car_number_plate_photo_url]];
       docs.push(...await Promise.all(paths.map(([label,path])=>path?doc('driver-verification-documents',path,label):Promise.resolve('<span class="reg-doc-missing">'+esc(label)+': not uploaded</span>'))));
     }
     const canReview=state!=='approved'&&state!=='denied';
