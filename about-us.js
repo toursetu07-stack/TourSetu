@@ -5,7 +5,7 @@
   'use strict';
 
   const ABOUT_US_TEXT =
-    'TourSetu is a Uttarakhand-focused travel marketplace operated by a Udyam-registered business. We are onboarding local tour operators, Registered Hotels, and Independent Taxi providers through a phased pilot. For support, partnership queries, or onboarding information, contact toursetu07@gmail.com.';
+    'TourSetu is a Uttarakhand-focused travel marketplace operated by a Udyam-registered business. We onboard local tour operators, Registered Hotels, and Independent Taxi providers in phases to connect travelers directly with verified providers. Bookings use transparent fare breakdowns with a 15% platform commission and vendor base charges as shown at checkout. For support, partnership queries, or onboarding assistance, contact toursetu07@gmail.com.';
 
   function closeModal(modal) {
     if (modal) modal.remove();
@@ -66,20 +66,6 @@
       color: '#4b5563'
     });
 
-    const note = document.createElement('p');
-    note.textContent = 'Uttarakhand pilot onboarding is underway; broader Phase-1 enrollment will expand in stages.';
-    Object.assign(note.style, {
-      margin: '14px 0 0',
-      padding: '12px 14px',
-      borderRadius: '10px',
-      background: '#fff7ed',
-      border: '1px solid #fed7aa',
-      lineHeight: '1.5',
-      fontSize: '13px',
-      color: '#7c2d12',
-      fontWeight: '700'
-    });
-
     const close = document.createElement('button');
     close.type = 'button';
     close.textContent = 'CLOSE';
@@ -102,7 +88,7 @@
       if (event.target === overlay) closeModal(overlay);
     });
 
-    card.append(title, body, note, close);
+    card.append(title, body, close);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     close.focus();

@@ -335,16 +335,18 @@ window.acceptAgencyPartnerTerms = async function (...args) {
 function customerPrivacyPolicyHtml() {
     return `
         <h2>🔒 TourSetu Privacy Policy</h2>
-        <h3>Information We Collect</h3>
-        <p>We collect your name, phone number, email address, journey dates, pickup address, and number of passengers to facilitate seamless booking execution.</p>
-        <h3>1. Location Data Usage</h3>
-        <p>Real-time location data (or selected pickup city) is accessed strictly to calculate accurate distance-based pricing via Google Maps API and to coordinate pickup with your assigned operator.</p>
-        <h3>2. Data Sharing with Operators</h3>
-        <p>Your contact details and pickup location are shared exclusively with the booked Asset-Owned Integrated Tour Operator and assigned driver for operational execution.</p>
-        <h3>3. Third-Party Processing</h3>
-        <p>Payment details are processed securely through RBI-compliant third-party payment gateways (e.g., Razorpay/Paytm). TourSetu does not store your raw credit/debit card credentials or UPI PINs.</p>
-        <h3>4. Data Protection & No-Sale Guarantee</h3>
-        <p>Your personal data is stored on encrypted servers and will never be sold, rented, or traded to third-party marketing agencies.</p>
+<h3>Information We Collect</h3>
+<p>We collect your name, phone number, email address, trip/stay dates, pickup/check-in details, guest/passenger count, and payment/UTR verification details needed to process and coordinate bookings.</p>
+<h3>1. Location Data Usage</h3>
+<p>Location data or selected pickup/destination locations are used to calculate distance-based estimates and coordinate pickup or arrival with your booked provider.</p>
+<h3>2. Data Sharing with Providers</h3>
+<p>Booking details and contact information are shared with the relevant Tour Operator, Registered Hotel, or Independent Taxi provider to fulfill your booking, with contact visibility unlocked once the 15% platform commission is verified as applicable.</p>
+<h3>3. Payment &amp; UTR Verification</h3>
+<p>15% platform commission payments are submitted through UPI and verified using transaction reference/UTR details alongside booking records. TourSetu does not store raw UPI PINs or card security credentials.</p>
+<h3>4. Data Protection &amp; No-Sale Guarantee</h3>
+<p>We use reasonable technical safeguards to protect user data and do not sell, rent, or trade personal data to third-party marketing brokers.</p>
+<h3>5. Retention, Deletion &amp; Support</h3>
+<p>Booking and transaction records are retained as needed for service fulfillment, accounting, dispute review, and legal compliance. For privacy questions, account deactivation, or data deletion requests, contact <a href="mailto:toursetu07@gmail.com">toursetu07@gmail.com</a>.</p>
     `;
 }
 
@@ -529,21 +531,21 @@ window.acceptCustomerPrivacyPolicy = async function() {
 
 function customerMarketplaceTermsHtml() {
     return `
-        <h2>📄 Marketplace Terms & Conditions</h2>
-        <h3>Marketplace Intermediary Role</h3>
-        <p>TourSetu is a technology marketplace connecting travelers with participating Uttarakhand tour operators, Registered Hotels, and Independent Taxi providers. TourSetu acts as an intermediary and does not itself own or operate the listed tours, hotel properties, rooms, or taxi vehicles. Each provider remains responsible for its own service, permits, staff, vehicle/property standards, and on-ground execution.</p>
-        <h3>1. Booking & Fare Accuracy</h3>
-        <p>All tour package prices are dynamically calculated based on base package rates and selected pickup location distances within Uttarakhand. Final estimated fares are binding upon booking confirmation.</p>
-        <h3>2. Cancellation, Refund &amp; Platform Commission</h3>
-        <p>Cancellation eligibility and any refund of the vendor's base fare or hotel amount follow the applicable provider policy and the cancellation terms shown at booking. The 15% TourSetu Platform Commission is a separate facilitation charge, paid by UPI with a 12-digit UTR and subject to admin verification; it is non-refundable once the booking is confirmed, except where applicable law or a substantiated misconduct remedy requires otherwise. The vendor base fare/room amount remains payable to the provider as shown in the booking breakdown.</p>
-        <h3>3. Safety &amp; On-Ground Execution</h3>
-        <p>Tour operators are responsible for tour planning, itinerary delivery, guides, and assigned staff; Registered Hotels are responsible for property safety, room readiness, hygiene, and their staff; and Independent Taxi providers are responsible for vehicle roadworthiness, valid permits and insurance, driver conduct, and safe pickup/drop execution. TourSetu facilitates discovery and booking as an intermediary but does not replace each provider's on-ground responsibilities. Travelers must follow reasonable property, vehicle, and local safety instructions.</p>
-        <h3>4. Misconduct Reports, Review &amp; Customer Protection</h3>
-        <p>Customers may report serious misconduct by a tour operator, hotel, independent taxi provider, driver, guide, coordinator, staff member, or other assigned representative, including threats, harassment, abuse, intimidation, fighting, or deliberate disrespect. TourSetu will review the complaint and available evidence, which may include booking records, messages, photographs, videos, or other relevant material, and may seek a response from the provider.</p>
-        <p>Where the incident is substantiated after review, the affected booking amount will be settled on an <strong>80% customer refund / 20% provider settlement</strong> basis. This is an incident-specific remedy, subject to evidence, the circumstances, and applicable law; it does not replace ordinary cancellation terms or automatically apply to unsubstantiated complaints. TourSetu may also take appropriate provider-account action.</p>
-        <p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by providing relevant evidence.</p>
-        <h3>5. Natural Calamities & Force Majeure</h3>
-        <p>In cases of landslides, extreme weather, road blockages, or government-mandated Yatra halts (especially on Char Dham routes), TourSetu and the operator reserve the right to modify itineraries or reschedule trips.</p>
+        <h2>📄 Marketplace Terms &amp; Conditions</h2>
+<h3>Marketplace Intermediary Role</h3>
+<p>TourSetu is a technology marketplace connecting travelers with participating Uttarakhand tour operators, Registered Hotels, and Independent Taxi providers. TourSetu acts as an intermediary and does not itself own or operate the listed tours, hotel properties, rooms, or taxi vehicles. Each provider remains responsible for its own service, permits, staff, vehicle/property standards, and on-ground execution.</p>
+<h3>1. Booking &amp; Fare Accuracy</h3>
+<p>Tour package prices, hotel room rates, and taxi fares are calculated based on applicable base rates, selected dates/guests/rooms, and pickup distances within Uttarakhand. Final estimated fares and applicable charges are shown at booking confirmation.</p>
+<h3>2. Cancellation, Refund &amp; Platform Commission</h3>
+<p>Cancellation eligibility and any refund of the vendor's base fare or room amount follow the applicable provider policy and the terms shown at booking. The 15% TourSetu Platform Commission is a separate facilitation charge, submitted via UPI with a 12-digit UTR and subject to verification; once a booking is confirmed, the platform commission is non-refundable except where applicable law or a substantiated misconduct remedy requires otherwise.</p>
+<h3>3. Safety &amp; On-Ground Execution</h3>
+<p>Tour operators are responsible for tour planning, itinerary delivery, guides, and assigned staff; Registered Hotels are responsible for property safety, room readiness, hygiene, and their staff; and Independent Taxi providers are responsible for vehicle roadworthiness, valid permits and insurance, driver conduct, and safe pickup/drop execution. TourSetu facilitates discovery and booking as an intermediary and does not replace each provider's on-ground responsibilities. Travelers must follow reasonable property, vehicle, and local safety instructions.</p>
+<h3>4. Misconduct Reports, Review &amp; Customer Protection</h3>
+<p>Customers may report serious misconduct by a tour operator, hotel, independent taxi provider, driver, guide, coordinator, staff member, or other assigned representative, including threats, harassment, abuse, intimidation, fighting, or deliberate disrespect. TourSetu will review the complaint and available evidence—such as booking records, messages, photographs, videos, or call details—and may seek a response from the provider.</p>
+<p>Where an incident is substantiated after review, the affected booking amount will be settled on an 80% customer refund / 20% provider settlement basis. This remedy depends on review findings, evidence, and applicable law; it does not replace standard cancellation rules or apply automatically to unsubstantiated claims. TourSetu may also take account or listing action against a provider found at fault.</p>
+<p>Customers should report serious incidents as soon as reasonably possible and cooperate with TourSetu's review by sharing relevant evidence.</p>
+<h3>5. Natural Calamities &amp; Force Majeure</h3>
+<p>In cases of landslides, extreme weather, road blockages, or government-mandated Yatra halts (especially on Char Dham routes), TourSetu and the relevant provider reserve the right to modify itineraries, adjust schedules, or reschedule trips.</p>
     `;
 }
 
@@ -794,7 +796,7 @@ window.openTourSetuLegalPanel = function(type) {
             '<div style="padding:14px;background:#f8f9fa;border-radius:12px;font-size:12px;color:#555;"><b>Example — Agency:</b> ₹10,000 payment → 15% platform commission = ₹1,500 → 10% of ₹1,500 = <b>₹150 referral earning for User A</b>.<br><br><b>Example — Hotel:</b> ₹10,000 payment → 4% platform commission = ₹400 → 10% of ₹400 = <b>₹40 referral earning for User A</b>.</div>' +
             '<h3 style="margin-bottom:8px;">Referral Rules</h3><ul style="font-size:12px;color:#555;line-height:1.7;"><li>Referral attribution is linked to the referral code used by User B.</li><li>The reward is created only for an eligible paid booking.</li><li>A booking can create the referral reward only once.</li><li>Referral earnings are recorded in the platform ledger; actual payout/withdrawal is subject to TourSetu payout rules and availability.</li><li>Self-referrals are not eligible.</li></ul>' +
         '</div>',
-        terms: window.currentTourSetuUser?.user_metadata?.role === 'agency' ? agencyPartnerTermsHtml() : customerMarketplaceTermsHtml(),
+        terms: customerMarketplaceTermsHtml(),
         privacy: customerPrivacyPolicyHtml()
     };
     const modal=document.createElement('div');
@@ -3606,32 +3608,18 @@ if (selectedType === 'hotel') {
         field('ROOMS',roomsBooked);
         field('TOTAL',money(totalAmount),'request-card-money');
         card.appendChild(meta);
-        const badges=document.createElement('div');
-        badges.className='request-card-badges';
-        const pill=(label,value,kind)=>{
-            const p=document.createElement('span');p.className='request-card-pill '+kind;p.textContent=label+': '+value;badges.appendChild(p);
-        };
-        pill('BOOKING',denied?'DENIED':cancelled?'CANCELLED':approved?'APPROVED':'PENDING',denied||cancelled?'is-negative':approved?'is-positive':'is-pending');
-        pill('BASE PAYMENT',paid?'PAID':paymentStatus.toUpperCase(),paid?'is-positive':'is-neutral');
-        pill('15% COMMISSION',contacts?.is_shared?'PAID / VERIFIED':commissionState==='pending_verification'?'VERIFYING':'UNPAID',contacts?.is_shared?'is-positive':'is-pending');
-        card.appendChild(badges);
         const note=document.createElement('div');
         note.className='request-card-note';
-        if(denied) note.textContent='Request declined'+(b.owner_message?' · '+String(b.owner_message):'');
-        else if(cancelled) note.textContent='Booking cancelled'+(b.cancellation_reason?' · '+String(b.cancellation_reason):'');
-        else if(showPaymentButton) note.textContent='Hotel accepted your request. Complete the next payment step below.';
-        else if(approved) note.textContent=contacts?.is_shared?'Contacts unlocked after commission verification.':'Approved · contact details unlock after 15% commission verification.';
-        else note.textContent='Waiting for hotel approval.';
-        if(b.owner_message&&!denied&&!cancelled) note.textContent+=' · '+String(b.owner_message);
+        const bookingLabel=denied?'Request declined':cancelled?'Booking cancelled':approved?'Hotel approved':'Waiting for hotel approval';
+        const commissionText=approved?(contacts?.is_shared?'15% commission verified':commissionState==='pending_verification'?'15% commission verification pending':'15% commission not verified'):'';
+        note.textContent=[bookingLabel,commissionText,b.owner_message?String(b.owner_message):''].filter(Boolean).join(' · ');
         card.appendChild(note);
-        const contactsLine=document.createElement('div');
-        contactsLine.className='request-card-contact';
         if(contacts?.is_shared){
-            contactsLine.textContent='🔓 Customer: '+(contacts.customer_phone||'—')+'  ·  Hotel: '+(contacts.owner_phone||'—');
-        }else{
-            contactsLine.textContent='🔒 Customer / hotel contact details unlock after 15% commission verification.';
+            const contactsLine=document.createElement('div');
+            contactsLine.className='request-card-contact';
+            contactsLine.textContent='Customer: '+(contacts.customer_phone||'—')+' · Hotel: '+(contacts.owner_phone||'—');
+            card.appendChild(contactsLine);
         }
-        card.appendChild(contactsLine);
         if(showPaymentButton){
             const payRow=document.createElement('div');payRow.className='request-card-actions';
             if(b.payment_contact_number||b.payment_instructions){
@@ -3822,49 +3810,25 @@ if (selectedType === 'hotel') {
 
         const statusPanel=document.createElement('div');
         statusPanel.className='compact-agency-status request-card-note';
-        statusPanel.style.cssText='margin-top:9px;padding:9px 11px;border-radius:9px;text-align:left;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
-
-        if(paid){
-            appendAgencyText(statusPanel,'p','✅ AGENCY CONTACT REVEALED — 15% COMMISSION VERIFIED','margin:0 0 5px;color:#27ae60;font-weight:bold;font-size:12px;');
-            appendAgencyText(statusPanel,'h2',b.agency_contact||'Contact info missing','margin:0;color:#2d3436;');
-            appendAgencyText(statusPanel,'small','Call now to coordinate your trip!','color:#666;');
-        }else if(cancelled){
-            appendAgencyText(statusPanel,'p','🚫 BOOKING CANCELLED','margin:0;color:#ff7675;font-weight:bold;');
-            appendAgencyText(statusPanel,'small','You cancelled this trip request.');
-        }else if(denied){
-            appendAgencyText(statusPanel,'p','❌ REQUEST DECLINED','margin:0;color:#d63031;font-weight:bold;');
-            appendAgencyText(statusPanel,'small','The travel agency has denied this booking request.');
-        }else{
-            if(hasSubmittedUtr&&!paid){
-                appendAgencyText(statusPanel,'p','🟠 UTR Submitted — Waiting for Admin Verification','margin:0 0 6px;color:#b45309;font-weight:900;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your 12-digit UTR has been received. Please wait for admin verification.','color:#7c5b2e;line-height:1.5;');
-            }else if(status==='pending' && !approved){
-                appendAgencyText(statusPanel,'p','⏳ Waiting for agency approval','margin:0 0 6px;color:#b45309;font-weight:800;font-size:15px;');
-                appendAgencyText(statusPanel,'small','Your request has been sent to the agency. Once approved, you can complete your passenger manifest and 15% commission payment.','color:#7c5b2e;line-height:1.5;');
-            }else{
-                appendAgencyText(statusPanel,'p','🔒 AGENCY CONTACT LOCKED','margin:0;color:#636e72;font-size:13px;');
-                appendAgencyText(statusPanel,'small',hasSubmittedUtr?'15% commission UTR submitted; waiting for admin verification.':'Unlocks only after the 15% commission is verified and marked paid.');
-            }
-            if(approved){
-                const paymentButton=document.createElement('button');
-                paymentButton.type='button';
-                paymentButton.dataset.agencyRequestAction='payment';
-                paymentButton.dataset.bookingId=String(b.id||'');
-                paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION (₹'+platformCommissionAmount.toLocaleString('en-IN')+')';
-                paymentButton.style.cssText='margin-top:10px;background:#2ecc71;color:#fff;width:100%;padding:10px;border:0;border-radius:5px;cursor:pointer;font-weight:bold;';
-                statusPanel.appendChild(paymentButton);
-            }
+        statusPanel.style.cssText='margin-top:6px;text-align:left;';
+        const statusLine=document.createElement('p');
+        statusLine.style.cssText='margin:0;font-size:12px;font-weight:800;line-height:1.4;color:'+(paid?'#187443':denied||cancelled?'#b42318':'#7c5b2e')+';';
+        if(paid) statusLine.textContent='Commission verified · Agency contact: '+String(b.agency_contact||'Contact unavailable');
+        else if(cancelled) statusLine.textContent='Booking cancelled';
+        else if(denied) statusLine.textContent='Request declined';
+        else if(hasSubmittedUtr) statusLine.textContent='12-digit UTR submitted · awaiting admin verification';
+        else if(approved) statusLine.textContent='Agency approved · 15% commission payment required to unlock contact';
+        else statusLine.textContent='Waiting for agency approval';
+        statusPanel.appendChild(statusLine);
+        if(approved&&!paid){
+            const paymentButton=document.createElement('button');
+            paymentButton.type='button';
+            paymentButton.dataset.agencyRequestAction='payment';
+            paymentButton.dataset.bookingId=String(b.id||'');
+            paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION ('+moneyInr(platformCommissionAmount)+')';
+            paymentButton.style.cssText='margin-top:7px;background:#2ecc71;color:#fff;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:800;';
+            statusPanel.appendChild(paymentButton);
         }
-        if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
-            const balanceNotice=document.createElement('div');
-            balanceNotice.setAttribute('role','status');
-            balanceNotice.classList.add('request-card-base-price');
-            balanceNotice.style.cssText='margin-top:9px;padding:9px 11px;background:#ecfdf5;border:1px solid #10b981;border-radius:9px;color:#064e3b;font-size:12px;line-height:1.4;';
-            const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:13px;margin-bottom:3px;white-space:nowrap;';
-            const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.cssText='display:block;font-weight:700;';
-            balanceNotice.append(balanceHeading,balanceText);card.appendChild(balanceNotice);
-        }
-
         card.appendChild(statusPanel);
         return card;
     };

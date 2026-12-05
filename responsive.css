@@ -843,3 +843,16 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"], select 
   #app :where(table) { display:block; width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #app :where(img,video,canvas,svg,iframe) { max-width:100%; }
 }
+
+/* Compact customer booking-request cards: one status line and unbroken currency values. */
+#app .compact-request-card { padding:11px !important; gap:7px !important; box-shadow:none !important; min-width:0; }
+#app .compact-request-card .request-card-money,
+#app .compact-request-card .request-card-meta-item strong,
+#app .compact-request-card .request-card-base-price strong {
+  white-space:nowrap !important; overflow-wrap:normal !important; word-break:keep-all !important;
+}
+#app .compact-request-card .request-card-note {
+  margin:0 !important; padding:0 !important; border:0 !important; background:transparent !important;
+  line-height:1.4 !important; font-size:12px !important;
+}
+#app .compact-request-card .request-card-badges { display:none !important; }
