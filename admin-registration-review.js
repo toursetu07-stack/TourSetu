@@ -133,7 +133,7 @@
     }else{
       const {data,error}=await db.from('driver_profiles').update({status:'approved',denial_reason:null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id).select('user_id,status').maybeSingle();
       if(error||!data?.user_id)result={data,error:error||new Error('Driver registration not found or update not authorized')};
-      else{const [visibility,vehicles]=await Promise.all([db.from('approved_driver_visibility').select('user_id').eq('user_id',id).maybeSingle(),db.from('driver_vehicles').select('id,status').eq('driver_id',id)]);const inactive=(vehicles.data||[]).filter(v=>v.status!=='active');result={data,error:visibility.error||vehicles.error||(!visibility.data?.user_id?new Error('Approval saved but public visibility was not activated. Please retry or inspect the approval trigger.'):inactive.length?new Error('Approval saved but one or more vehicle listings are not active.'):null)};}
+      else{const {data:vehicles,error:vehiclesError}=await db.from('driver_vehicles').select('id,status').eq('driver_id',id);const inactive=(vehicles||[]).filter(v=>v.status!=='active');result={data,error:vehiclesError||(inactive.length?new Error('Approval saved but one or more vehicle listings are not active. Please retry or inspect the approval trigger.'):null)};}
     }
     if(result?.error){$('registration-review-status').textContent='Could not save decision: '+result.error.message;button.disabled=false;return;}
     $('registration-review-status').textContent=kind+(decision==='denied'?' account and uploaded documents permanently deleted.':' registration approved and vehicle listings activated in the database.');

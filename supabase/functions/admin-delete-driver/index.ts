@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "https://toursetu.in" } });
   if (req.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
   const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
   if (!token) return response({ error: "Admin authentication required" }, 401, origin);
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -55,9 +55,6 @@ Deno.serve(async (req: Request) => {
     const driverUserId = String(body.driverUserId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(driverUserId)) return response({ error: "A valid driver account ID is required" }, 400, origin);
     if (driverUserId === userData.user.id) return response({ error: "You cannot delete your own admin account" }, 400, origin);
-    const { data: targetAdmin, error: targetAdminError } = await admin.from("toursetu_admin_users").select("user_id").eq("user_id", driverUserId).maybeSingle();
-    if (targetAdminError) throw targetAdminError;
-    if (targetAdmin) return response({ error: "An administrator account cannot be deleted through driver review" }, 403, origin);
     const { data: driver, error: driverError } = await admin.from("driver_profiles").select("user_id,email,status").eq("user_id", driverUserId).maybeSingle();
     if (driverError) throw driverError;
     if (!driver) return response({ error: "Driver application was not found; no account was deleted" }, 404, origin);
