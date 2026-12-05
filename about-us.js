@@ -5,7 +5,7 @@
   'use strict';
 
   const ABOUT_US_TEXT =
-    'TOURSETU (Operated under Udyam Registration) is currently running a Pilot/Private Beta Testing in Uttarakhand to empower local operators. Official public enrollment & state trade scale is under Phase-1 onboarding.';
+    'TourSetu is a Uttarakhand-focused travel marketplace operated by a Udyam-registered business. We are onboarding local tour operators, Registered Hotels, and Independent Taxi providers through a phased pilot. For support, partnership queries, or onboarding information, contact toursetu07@gmail.com.';
 
   function closeModal(modal) {
     if (modal) modal.remove();
@@ -67,7 +67,7 @@
     });
 
     const note = document.createElement('p');
-    note.textContent = 'TourSetu is currently in its Uttarakhand onboarding phase.';
+    note.textContent = 'Uttarakhand pilot onboarding is underway; broader Phase-1 enrollment will expand in stages.';
     Object.assign(note.style, {
       margin: '14px 0 0',
       padding: '12px 14px',
