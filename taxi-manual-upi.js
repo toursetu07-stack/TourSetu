@@ -58,13 +58,13 @@
   const contactMap=new Map(contacts);
   data.forEach(r=>{
    const t=r.trip_details||{},status=String(r.status||'pending').toLowerCase(),contact=contactMap.get(r.id)||{};
-   const card=document.createElement('article');card.className='card';card.style.cssText='background:#fff;padding:20px;border:1px solid #e4e7ec;border-radius:14px;margin:12px 0;display:grid;gap:10px;';
+   const card=document.createElement('article');card.className='card';card.style.cssText='background:#fff;padding:11px;border:1px solid #e4e7ec;border-radius:11px;margin:9px 0;display:grid;gap:7px;box-shadow:none;min-width:0;';
    const h=document.createElement('h3');h.textContent=(t.vehicle_type||'Taxi')+' · '+(t.vehicle_model||'Vehicle');
    const badge=document.createElement('strong');badge.textContent=status==='pending'?'Waiting for taxi approval':status==='approved'?'Driver approved':status==='denied'?'Request declined':status==='cancelled'?'Cancelled':status.toUpperCase();
    const route=document.createElement('p');route.textContent='Pickup: '+(t.pickup||'—')+' · Drop: '+(t.drop||'—')+' · Travel: '+(t.travel_date||'—')+' '+(t.pickup_time||'');
-   const split=document.createElement('p');split.style.cssText='white-space:pre-line;line-height:1.7;margin:0;';
-   if(Number(r.driver_base_amount)>0){split.textContent='Driver Base (100%, payable directly at pickup): '+money(r.driver_base_amount)+'\nTourSetu Commission (15%): '+money(r.platform_commission_amount)+'\nCustomer Total: '+money(r.customer_total_amount);}
-   else if(Number(t.fixed_package_price||t.fare_estimate||t.price_per_km)>0){const base=Number(t.fixed_package_price||t.fare_estimate||t.price_per_km),comm=Math.round(base*.15*100)/100;split.textContent='Listed Driver Base (100%): '+money(base)+'\\nTourSetu Commission (15%): '+money(comm)+'\\nCustomer Total: '+money(base+comm)+'\\nDriver base is paid directly at pickup; commission is paid upfront by UPI.';}
+   const split=document.createElement('p');split.style.cssText='white-space:normal;overflow-wrap:normal;word-break:keep-all;line-height:1.4;margin:0;font-size:13px;';
+   if(Number(r.driver_base_amount)>0){split.textContent='Driver Base: '+money(r.driver_base_amount)+' · TourSetu Commission (15%): '+money(r.platform_commission_amount)+' · Customer Total: '+money(r.customer_total_amount);}
+   else if(Number(t.fixed_package_price||t.fare_estimate||t.price_per_km)>0){const base=Number(t.fixed_package_price||t.fare_estimate||t.price_per_km),comm=Math.round(base*.15*100)/100;split.textContent='Listed Driver Base: '+money(base)+' · TourSetu Commission (15%): '+money(comm)+' · Customer Total: '+money(base+comm);}
    const contactLine=document.createElement('p');contactLine.style.cssText='margin:0;font-weight:800;color:#92400e;';contactLine.textContent=contact.is_shared&&contact.driver_phone?'Driver WhatsApp: '+contact.driver_phone:'Driver contact: Locked until commission UTR is verified.';
    card.append(h,badge,route,split,contactLine);
    if(status==='approved'&&Number(r.driver_base_amount)>0&&Number(r.platform_commission_amount)>0&&r.payment_status!=='paid'){
