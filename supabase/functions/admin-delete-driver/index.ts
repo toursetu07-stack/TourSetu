@@ -55,11 +55,34 @@ Deno.serve(async (req: Request) => {
     const driverUserId = String(body.driverUserId || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(driverUserId)) return response({ error: "A valid driver account ID is required" }, 400, origin);
     if (driverUserId === userData.user.id) return response({ error: "You cannot delete your own admin account" }, 400, origin);
+    const { data: targetAdmin, error: targetAdminError } = await admin.from("toursetu_admin_users").select("user_id").eq("user_id", driverUserId).maybeSingle();
+    if (targetAdminError) throw targetAdminError;
+    if (targetAdmin) return response({ error: "An administrator account cannot be deleted through driver review" }, 403, origin);
+
+    const [customerBookings, agencyBookings, auditRows] = await Promise.all([
+      admin.from("agency_package_bookings").select("customer_id").eq("customer_id", driverUserId).limit(1),
+      admin.from("agency_package_bookings").select("agency_id").eq("agency_id", driverUserId).limit(1),
+      admin.from("toursetu_admin_audit_log").select("actor_user_id").eq("actor_user_id", driverUserId).limit(1),
+    ]);
+    if (customerBookings.error || agencyBookings.error || auditRows.error) throw customerBookings.error || agencyBookings.error || auditRows.error;
+    if (customerBookings.data?.length || agencyBookings.data?.length) return response({ error: "This account is linked to an agency booking as a customer or agency. The booking history is protected, so the account cannot be auto-deleted until that booking is reassigned or handled." }, 409, origin);
+    if (auditRows.data?.length) return response({ error: "This account has immutable administrator audit history and cannot be deleted through driver review." }, 409, origin);
+
     const { data: driver, error: driverError } = await admin.from("driver_profiles").select("user_id,email,status").eq("user_id", driverUserId).maybeSingle();
     if (driverError) throw driverError;
     if (!driver) return response({ error: "Driver application was not found; no account was deleted" }, 404, origin);
 
-    // Remove every object under the driver's UID in both private driver buckets before deleting Auth.
+    // Clear nullable foreign-key references first so Auth deletion cannot be blocked by stale reviewer/referrer IDs.
+    const nullableReferences = await Promise.all([
+      admin.from("bookings").update({ referrer_user_id: null }).eq("referrer_user_id", driverUserId),
+      admin.from("driver_profiles").update({ reviewed_by: null }).eq("reviewed_by", driverUserId),
+      admin.from("hotel_bookings").update({ utr_verified_by: null }).eq("utr_verified_by", driverUserId),
+      admin.from("agency_package_bookings").update({ vendor_balance_received_by: null }).eq("vendor_balance_received_by", driverUserId),
+    ]);
+    const referenceError = nullableReferences.find(result => result.error)?.error;
+    if (referenceError) throw new Error("Could not detach historical account references: " + referenceError.message);
+
+    // Remove every object under the driver's UID in both driver buckets before deleting Auth.
     for (const bucket of ["driver-verification-documents", "driver-vehicle-photos"]) {
       const files = await collectFiles(admin, bucket, driverUserId);
       for (let i = 0; i < files.length; i += 100) {
@@ -67,9 +90,6 @@ Deno.serve(async (req: Request) => {
         if (error) throw new Error("Could not remove driver files from " + bucket + ": " + error.message);
       }
     }
-    // Referral attribution is retained historically without keeping a deleted account as referrer.
-    const { error: referralError } = await admin.from("bookings").update({ referrer_user_id: null }).eq("referrer_user_id", driverUserId);
-    if (referralError) throw new Error("Could not detach historical referral references: " + referralError.message);
     const { error: deleteError } = await admin.auth.admin.deleteUser(driverUserId);
     if (deleteError) throw new Error("Driver documents were removed, but Auth account deletion failed: " + deleteError.message);
     return response({ success: true, deletedUserId: driverUserId, email: driver.email }, 200, origin);
