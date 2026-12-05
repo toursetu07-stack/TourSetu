@@ -84,18 +84,24 @@ Deno.serve(async (req) => {
       return preference?.consent_status === "enabled";
     };
 
-    const logPushDebug = (action: string, bookingId: string, resolvedRecipientUserIds: string[], subs: unknown[] | null, deliveredCount: number) => {
-      console.log("push-debug", { action, bookingId, resolvedRecipientUserIds, subscriptionsFound: subs?.length ?? 0, deliveredCount });
+    const logPushDebug = (action: string, bookingId: string, resolvedRecipientUserIds: string[], found: number, sent: number, failed: number, expired: number) => {
+      console.log("push-debug", { action, bookingId, resolvedRecipientUserIds, found, sent, failed, expired });
     };
     const deliverWebPush = async (recipientId: string, payload: Record<string, unknown>, action: string, bookingId: string, resolvedRecipientUserIds: string[]) => {
       if (!webPushConfigured) {
-        logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0);
-        return { sent: 0, expired: 0, failed: 0, subscriptionsFound: 0, skipped: "vapid_not_configured" };
+        logPushDebug(action, bookingId, resolvedRecipientUserIds, 0, 0, 0, 0);
+        return { found: 0, sent: 0, failed: 0, expired: 0, subscriptionsFound: 0, skipped: "vapid_not_configured" };
       }
       const { data: subscriptions, error } = await admin.from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth").eq("user_id", recipientId).eq("provider", "webpush");
-      if (error) { console.warn("Could not load native push subscriptions:", error); logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { sent: 0, expired: 0, failed: 1, subscriptionsFound: 0 }; }
-      const rows = (subscriptions || []).filter((row: any) => row.endpoint && row.p256dh && row.auth);
+      if (error) {
+        console.warn("Could not load native push subscriptions:", error);
+        logPushDebug(action, bookingId, resolvedRecipientUserIds, 0, 0, 1, 0);
+        return { found: 0, sent: 0, failed: 1, expired: 0, subscriptionsFound: 0, error: "subscription_lookup_failed" };
+      }
+      const allRows = subscriptions || [];
+      const rows = allRows.filter((row: any) => row.endpoint && row.p256dh && row.auth);
+      const malformed = allRows.length - rows.length;
       const outcomes = await Promise.allSettled(rows.map(async (row: any) => {
         try {
           await webpush.sendNotification(
@@ -107,7 +113,8 @@ Deno.serve(async (req) => {
         } catch (error) {
           const statusCode = Number((error as any)?.statusCode || 0);
           if (statusCode === 403 || statusCode === 404 || statusCode === 410) {
-            await admin.from("user_push_subscriptions").delete().eq("id", row.id);
+            const { error: deleteError } = await admin.from("user_push_subscriptions").delete().eq("id", row.id);
+            if (deleteError) console.warn("Could not prune expired push subscription:", deleteError);
             return "expired";
           }
           console.warn("Native Web Push delivery failed:", statusCode, error);
@@ -115,13 +122,12 @@ Deno.serve(async (req) => {
         }
       }));
       const sent = outcomes.filter((item) => item.status === "fulfilled" && item.value === "sent").length;
-      logPushDebug(action, bookingId, resolvedRecipientUserIds, subscriptions || [], sent);
-      return {
-        sent,
-        expired: outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length,
-        failed: outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length,
-        subscriptionsFound: rows.length
-      };
+      const expired = outcomes.filter((item) => item.status === "fulfilled" && item.value === "expired").length;
+      const rejected = outcomes.filter((item) => item.status === "rejected").length;
+      const failed = malformed + rejected + outcomes.filter((item) => item.status === "fulfilled" && item.value === "failed").length;
+      const found = allRows.length;
+      logPushDebug(action, bookingId, resolvedRecipientUserIds, found, sent, failed, expired);
+      return { found, sent, failed, expired, subscriptionsFound: found, attempted: rows.length };
     };
 
     const body = await req.json();
