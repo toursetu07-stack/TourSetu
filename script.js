@@ -3565,181 +3565,88 @@ if (selectedType === 'hotel') {
         const paymentStatus = String(b.payment_status || 'unpaid').toLowerCase();
         const totalAmount = Number(b.total_amount || 0);
         const roomsBooked = Number(b.rooms_booked || 0);
-
-        let bookingStatusColor = '#ff9f43';
-        if (bookingStatus === 'approved' || bookingStatus === 'confirmed') bookingStatusColor = '#3498db';
-        if (bookingStatus === 'completed') bookingStatusColor = '#2ecc71';
-        if (['cancelled', 'cancelled_by_customer', 'denied', 'rejected'].includes(bookingStatus)) bookingStatusColor = '#ff7675';
-
-        let paymentStatusColor = '#ff9f43';
-        if (['paid', 'success', 'completed'].includes(paymentStatus)) paymentStatusColor = '#2ecc71';
-        if (['failed', 'cancelled'].includes(paymentStatus)) paymentStatusColor = '#ff7675';
-
-        const canCancel = !['cancelled', 'cancelled_by_customer', 'denied', 'rejected', 'completed'].includes(bookingStatus);
-        const showPaymentButton =
-            ['approved', 'confirmed'].includes(bookingStatus) &&
-            ['unpaid', 'pending'].includes(paymentStatus);
-
-        const card = document.createElement('div');
+        const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value||0));
+        const approved = ['approved','confirmed','completed'].includes(bookingStatus);
+        const denied = ['denied','rejected'].includes(bookingStatus);
+        const cancelled = ['cancelled','cancelled_by_customer'].includes(bookingStatus);
+        const paid = ['paid','success','completed'].includes(paymentStatus);
+        const canCancel = !['cancelled','cancelled_by_customer','denied','rejected','completed'].includes(bookingStatus);
+        const showPaymentButton = ['approved','confirmed'].includes(bookingStatus) && ['unpaid','pending'].includes(paymentStatus);
+        const commissionState = String(b.manual_upi_status || 'not_submitted').toLowerCase();
+        const commissionLabel = contacts?.is_shared ? 'COMMISSION PAID' : commissionState === 'pending_verification' ? 'COMMISSION VERIFYING' : 'COMMISSION UNPAID';
+        const card = document.createElement('article');
         card.className = 'card compact-request-card hotel-request-card';
-        card.style.cssText = 'background:white;padding:14px;border-left:5px solid ' + bookingStatusColor + ';position:relative;box-shadow:0 4px 15px rgba(0,0,0,0.05);border-radius:15px;';
-
-        const header = document.createElement('div');
-        header.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:15px;';
-
+        card.style.cssText = 'background:#fff;padding:12px;border:1px solid #e6eaf0;border-left:3px solid '+(denied||cancelled?'#ef7777':paid?'#2eaa68':approved?'#4c91d8':'#e6a23c')+';border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.04);min-width:0;';
+        const top = document.createElement('div');
+        top.className = 'request-card-topline';
         const identity = document.createElement('div');
-        const badge = document.createElement('div');
-        badge.textContent = '🏨 REGISTERED HOTEL';
-        badge.style.cssText = 'display:inline-block;background:#e8f5e9;color:#2e7d32;padding:5px 10px;border-radius:12px;font-size:11px;font-weight:bold;';
-        const hotelName = document.createElement('h3');
-        hotelName.textContent = String(b.hotel_name || 'Hotel Name Not Available');
-        hotelName.style.cssText = 'margin:12px 0 8px 0;color:#2d3436;';
-        const location = document.createElement('div');
-        location.textContent = '📍 Location: ' + String(b.location || 'Location not available');
-        location.style.cssText = 'font-size:13px;color:#636e72;';
-        identity.append(badge, hotelName, location);
-
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
-        const amount = document.createElement('div');
-        amount.textContent = '₹' + totalAmount.toLocaleString('en-IN');
-        amount.style.cssText = 'background:#f0fff4;color:#27ae60;padding:8px 12px;border-radius:8px;font-weight:bold;white-space:nowrap;';
-        actions.appendChild(amount);
-
-        if (canCancel) {
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.dataset.hotelRequestAction = 'cancel';
-            cancelBtn.dataset.bookingId = String(b.id || '');
-            cancelBtn.textContent = '✕ CANCEL REQUEST';
-            cancelBtn.style.cssText = 'background:#ff7675;color:white;border:none;padding:8px 13px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:bold;';
-            actions.appendChild(cancelBtn);
+        identity.className = 'request-card-identity';
+        const name = document.createElement('h3');
+        name.textContent = String(b.hotel_name || 'Registered Hotel');
+        name.style.cssText = 'margin:0;font-size:15px;line-height:1.3;color:#1f2937;';
+        const loc = document.createElement('span');
+        loc.textContent = '🏨 '+String(b.location || 'Location unavailable');
+        loc.style.cssText = 'font-size:11px;color:#64748b;';
+        identity.append(name,loc);
+        const id = document.createElement('span');
+        id.className = 'request-card-id';
+        id.textContent = 'ID '+String(b.id||'').slice(0,8).toUpperCase();
+        top.append(identity,id);
+        card.appendChild(top);
+        const meta = document.createElement('div');
+        meta.className = 'request-card-meta';
+        const field = (label,value,extra='') => {
+            const el=document.createElement('div');el.className='request-card-meta-item';
+            const k=document.createElement('small');k.textContent=label;
+            const v=document.createElement('strong');v.textContent=String(value??'—');if(extra)v.classList.add(extra);
+            el.append(k,v);meta.appendChild(el);
+        };
+        field('CHECK-IN',b.check_in_date||'—');
+        field('CHECK-OUT',b.check_out_date||'—');
+        field('ROOMS',roomsBooked);
+        field('TOTAL',money(totalAmount),'request-card-money');
+        card.appendChild(meta);
+        const badges=document.createElement('div');
+        badges.className='request-card-badges';
+        const pill=(label,value,kind)=>{
+            const p=document.createElement('span');p.className='request-card-pill '+kind;p.textContent=label+': '+value;badges.appendChild(p);
+        };
+        pill('BOOKING',denied?'DENIED':cancelled?'CANCELLED':approved?'APPROVED':'PENDING',denied||cancelled?'is-negative':approved?'is-positive':'is-pending');
+        pill('BASE PAYMENT',paid?'PAID':paymentStatus.toUpperCase(),paid?'is-positive':'is-neutral');
+        pill('15% COMMISSION',contacts?.is_shared?'PAID / VERIFIED':commissionState==='pending_verification'?'VERIFYING':'UNPAID',contacts?.is_shared?'is-positive':'is-pending');
+        card.appendChild(badges);
+        const note=document.createElement('div');
+        note.className='request-card-note';
+        if(denied) note.textContent='Request declined'+(b.owner_message?' · '+String(b.owner_message):'');
+        else if(cancelled) note.textContent='Booking cancelled'+(b.cancellation_reason?' · '+String(b.cancellation_reason):'');
+        else if(showPaymentButton) note.textContent='Hotel accepted your request. Complete the next payment step below.';
+        else if(approved) note.textContent=contacts?.is_shared?'Contacts unlocked after commission verification.':'Approved · contact details unlock after 15% commission verification.';
+        else note.textContent='Waiting for hotel approval.';
+        if(b.owner_message&&!denied&&!cancelled) note.textContent+=' · '+String(b.owner_message);
+        card.appendChild(note);
+        const contactsLine=document.createElement('div');
+        contactsLine.className='request-card-contact';
+        if(contacts?.is_shared){
+            contactsLine.textContent='🔓 Customer: '+(contacts.customer_phone||'—')+'  ·  Hotel: '+(contacts.owner_phone||'—');
+        }else{
+            contactsLine.textContent='🔒 Customer / hotel contact details unlock after 15% commission verification.';
         }
-        header.append(identity, actions);
-        card.appendChild(header);
-
-        const details = document.createElement('div');
-        details.className = 'compact-request-details';
-        details.style.cssText = 'margin-top:10px;padding:10px;border-radius:9px;background:#f8f9fa;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px;';
-        appendField(details, 'CHECK-IN DATE', b.check_in_date, '#2d3436', '📅 ');
-        appendField(details, 'CHECK-OUT DATE', b.check_out_date, '#2d3436', '📅 ');
-        appendField(details, 'ROOMS BOOKED', roomsBooked, '#2d3436', '🛏️ ');
-        appendField(details, 'TOTAL AMOUNT', '₹' + totalAmount.toLocaleString('en-IN'), '#27ae60');
-        card.appendChild(details);
-
-        const statuses = document.createElement('div');
-        statuses.className = 'compact-request-statuses';
-        statuses.style.cssText = 'margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;';
-        const bookingStatusBox = document.createElement('div');
-        bookingStatusBox.className = 'compact-status-pill';
-        bookingStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
-        appendField(bookingStatusBox, 'BOOKING STATUS', bookingStatus.toUpperCase(), bookingStatusColor);
-        const paymentStatusBox = document.createElement('div');
-        paymentStatusBox.className = 'compact-status-pill';
-        paymentStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
-        appendField(paymentStatusBox, 'BASE PAYMENT', paymentStatus.toUpperCase(), paymentStatusColor);
-        const commissionStatusBox = document.createElement('div');
-        commissionStatusBox.className = 'compact-status-pill';
-        const commissionStatus = String(b.manual_upi_status || 'not_submitted').toLowerCase();
-        const commissionLabel = contacts?.is_shared ? 'VERIFIED / PAID' : commissionStatus === 'pending_verification' ? 'PENDING VERIFICATION' : commissionStatus.replace(/_/g, ' ').toUpperCase();
-        commissionStatusBox.style.cssText = 'background:#f8f9fa;border:1px solid #eee;border-radius:20px;padding:5px 9px;';
-        appendField(commissionStatusBox, '15% COMMISSION', commissionLabel, contacts?.is_shared ? '#16803c' : '#9a5a1c');
-        statuses.append(bookingStatusBox, paymentStatusBox, commissionStatusBox);
-        card.appendChild(statuses);
-
-        const contactBox = document.createElement('div');
-        contactBox.className = 'compact-contact-row';
-        contactBox.style.cssText = 'margin-top:9px;padding:9px 11px;border:1px solid #dbe5ee;border-radius:9px;background:#f8fafc;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;';
-        const contactHeading = document.createElement('b');
-        contactHeading.textContent = contacts?.is_shared ? '🔓 Contacts unlocked — 15% commission verified' : '🔒 Contacts locked — unlock after 15% commission verification';
-        const customerContact = document.createElement('div');
-        customerContact.textContent = 'Customer: ' + (contacts?.is_shared ? contacts.customer_phone : 'Not shared');
-        const hotelContact = document.createElement('div');
-        hotelContact.textContent = 'Hotel: ' + (contacts?.is_shared ? contacts.owner_phone : 'Not shared');
-        contactBox.append(contactHeading, customerContact, hotelContact);
-        card.appendChild(contactBox);
-
-        if (b.owner_message) {
-            appendInfoBox(card, '🏨 Hotel Update', b.owner_message, {
-                css: 'margin-top:9px;background:#eef7ff;border:1px solid #b9dcff;padding:9px 11px;border-radius:9px;color:#24557a;font-size:12px;line-height:1.45;'
-            });
-        }
-
-        if (showPaymentButton) {
-            const paymentBox = document.createElement('div');
-            paymentBox.className = 'compact-payment-actions';
-            paymentBox.style.cssText = 'margin-top:9px;background:#f0fff4;border:1px solid #2ecc71;padding:10px;border-radius:9px;';
-            const accepted = document.createElement('div');
-            accepted.textContent = '✅ REQUEST ACCEPTED';
-            accepted.style.cssText = 'color:#27ae60;font-weight:bold;font-size:14px;';
-            const paymentText = document.createElement('p');
-            paymentText.textContent = 'Request accepted. Now you can do payment. After successful payment, your room booking will be completed.';
-            paymentText.style.cssText = 'margin:4px 0;color:#2d3436;font-size:12px;';
-            paymentBox.append(accepted, paymentText);
-
-            if (b.payment_contact_number) {
-                const paymentNumber = document.createElement('div');
-                paymentNumber.textContent = '📞 Payment Number: ' + String(b.payment_contact_number);
-                paymentNumber.style.cssText = 'background:white;padding:10px;border-radius:7px;margin-top:8px;font-weight:bold;color:#2d3436;';
-                paymentBox.appendChild(paymentNumber);
+        card.appendChild(contactsLine);
+        if(showPaymentButton){
+            const payRow=document.createElement('div');payRow.className='request-card-actions';
+            if(b.payment_contact_number||b.payment_instructions){
+                const info=document.createElement('span');info.className='request-card-payment-hint';
+                info.textContent=[b.payment_contact_number?'Payment contact: '+b.payment_contact_number:'',b.payment_instructions?String(b.payment_instructions):''].filter(Boolean).join(' · ');
+                payRow.appendChild(info);
             }
-            if (b.payment_instructions) {
-                const instructions = document.createElement('div');
-                instructions.textContent = '💳 Payment Instructions: ' + String(b.payment_instructions);
-                instructions.style.cssText = 'background:white;padding:10px;border-radius:7px;margin-top:8px;color:#444;';
-                paymentBox.appendChild(instructions);
-            }
-
-            const payBtn = document.createElement('button');
-            payBtn.type = 'button';
-            payBtn.dataset.hotelRequestAction = 'payment';
-            payBtn.dataset.bookingId = String(b.id || '');
-            payBtn.textContent = '💳 PROCEED TO PAYMENT';
-            payBtn.style.cssText = 'width:auto;max-width:100%;margin-top:7px;background:#2ecc71;color:white;border:none;padding:8px 12px;border-radius:7px;font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;';
-            paymentBox.appendChild(payBtn);
-            card.appendChild(paymentBox);
+            const pay=document.createElement('button');pay.type='button';pay.dataset.hotelRequestAction='payment';pay.dataset.bookingId=String(b.id||'');pay.textContent='PROCEED TO PAYMENT';pay.className='request-card-primary-action';payRow.appendChild(pay);card.appendChild(payRow);
         }
-
-        if (bookingStatus === 'denied' || bookingStatus === 'rejected') {
-            appendInfoBox(
-                card,
-                '❌ REQUEST NOT ACCEPTED',
-                b.owner_message || 'The hotel owner has declined this booking request.',
-                { css: 'margin-top:18px;background:#fff5f5;border:1px solid #ff7675;padding:15px;border-radius:10px;color:#c0392b;' }
-            );
-            const deniedNote = document.createElement('div');
-            deniedNote.textContent = 'No payment option is available for this request.';
-            deniedNote.style.cssText = 'margin-top:8px;font-size:12px;font-weight:bold;';
-            card.lastElementChild.appendChild(deniedNote);
+        if(canCancel){
+            const actionRow=card.querySelector('.request-card-actions')||document.createElement('div');
+            actionRow.className='request-card-actions';
+            const cancel=document.createElement('button');cancel.type='button';cancel.dataset.hotelRequestAction='cancel';cancel.dataset.bookingId=String(b.id||'');cancel.textContent='CANCEL REQUEST';cancel.className='request-card-secondary-action';
+            actionRow.appendChild(cancel);if(!actionRow.parentNode)card.appendChild(actionRow);
         }
-
-        if (bookingStatus === 'cancelled' || bookingStatus === 'cancelled_by_customer') {
-            const cancellationBox = appendInfoBox(
-                card,
-                '🚫 BOOKING CANCELLED',
-                b.cancellation_reason || 'This hotel booking request has been cancelled.',
-                { css: 'margin-top:18px;background:#fff5f5;border:1px solid #ff7675;padding:15px;border-radius:10px;color:#c0392b;' }
-            );
-            if (paymentStatus === 'paid') {
-                const refund = document.createElement('div');
-                refund.textContent = 'Refund will be processed according to the Cancellation & Refund Policy with the applicable 15% TourSetu Platform Commission non-refundable after confirmation.';
-                refund.style.cssText = 'margin-top:10px;font-size:12px;font-weight:bold;';
-                cancellationBox.appendChild(refund);
-            }
-        }
-
-        const footer = document.createElement('div');
-        footer.style.cssText = 'margin-top:18px;padding-top:15px;border-top:1px solid #eee;color:#636e72;font-size:12px;';
-        const footerText = document.createElement('span');
-        footerText.textContent = '🏨 This booking is from Registered Hotels.';
-        const bookingId = document.createElement('span');
-        bookingId.style.float = 'right';
-        const bookingLabel = document.createElement('b');
-        bookingLabel.textContent = b.id ? String(b.id).slice(0, 8) : 'N/A';
-        bookingId.append('Booking ID: ', bookingLabel);
-        footer.append(footerText, bookingId);
-        card.appendChild(footer);
-
         return card;
     };
 
