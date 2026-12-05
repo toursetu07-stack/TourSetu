@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
         const { data: inserted, error: inboxError } = await admin.from("user_notifications").upsert({ user_id: recipientId, event_key: `commission_payment_confirmed:${bookingType}:${bookingId}`, title, body: message, target_url: targetUrl.replace(appUrl, ""), payload: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } }, { onConflict: "user_id,event_key", ignoreDuplicates: true }).select("id");
         if (inboxError) throw new Error("Could not save commission payment notification.");
         if (!inserted?.length) return { user_id: recipientId, in_app_saved: false, push_sent: false, duplicate: true };
-        if (!(await isPushAllowed(recipientId))) { logPushDebug(action, bookingId, resolvedRecipientUserIds, null, 0); return { user_id: recipientId, in_app_saved: true, push_sent: false, push_skipped: "user_denied" }; }
+        if (!(await isPushAllowed(recipientId))) { logPushDebug(action, bookingId, resolvedRecipientUserIds, 0, 0, 0, 0); return { user_id: recipientId, in_app_saved: true, push_sent: false, push_skipped: "user_denied" }; }
         const delivery = await deliverWebPush(recipientId, { title, body: message, url: targetUrl, tag: `commission-payment-${bookingType}-${bookingId}`, data: { type: "commission_payment_confirmed", booking_type: bookingType, booking_id: bookingId } }, action, bookingId, resolvedRecipientUserIds);
         return { user_id: recipientId, in_app_saved: true, push_sent: delivery.sent > 0, push_delivery: delivery };
       }));
@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
       }, { onConflict: "user_id,event_key", ignoreDuplicates: true });
       if (inboxError) return json({ error: "Could not save booking decision notification." }, 500);
       if (!(await isPushAllowed(customerId))) {
-        logPushDebug(action, bookingId, [customerId], null, 0);
+        logPushDebug(action, bookingId, [customerId], 0, 0, 0, 0);
         return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied" });
       }
       const delivery = await deliverWebPush(customerId, {
@@ -380,7 +380,7 @@ Deno.serve(async (req) => {
     }
 
     if (!(await isPushAllowed(targetUserId))) {
-      logPushDebug(action, bookingId, [targetUserId], null, 0);
+      logPushDebug(action, bookingId, [targetUserId], 0, 0, 0, 0);
       return json({ success: true, in_app_saved: true, push_sent: false, push_skipped: "user_denied", recipient_user_id: targetUserId });
     }
     const delivery = await deliverWebPush(targetUserId, {
