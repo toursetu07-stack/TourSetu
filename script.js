@@ -2732,7 +2732,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
         const { data: { user } } = await client.auth.getUser();
 
         if (!user) {
-            alert("Please login first.");
+            unlockSubmit(); alert("Please login first.");
             return;
         }
 
@@ -15759,7 +15759,7 @@ function openTaxiBookingForm(vehicle){
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
     panel.addEventListener('submit',async event=>{
-        event.preventDefault();if(!policyCheck.checked){alert('Please accept the Cancellation & Refund Policy.');return;}submit.disabled=true;submit.textContent='Sending…';
+        event.preventDefault();if(!policyCheck.checked){alert('Please accept the Cancellation & Refund Policy.');return;}submit.disabled=true;submit.textContent='Sending...';
         try{
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
@@ -15772,8 +15772,7 @@ function openTaxiBookingForm(vehicle){
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:pickupTime24?dateField.input.value+'T'+pickupTime24:null,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
             const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
             if(error)throw error;
-            overlay.remove();alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
-            window.openCustomerRequestsAfterBooking('taxi');
+            overlay.remove();window.openCustomerRequestsAfterBooking('taxi');alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
             if(createdTaxiRequest?.id)void window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver').catch(error=>console.error('Taxi booking push failed in background:',error));
         }catch(e){alert(e.message||'Unable to send taxi request.');submit.disabled=false;submit.textContent='Send Taxi Request';}
     });
