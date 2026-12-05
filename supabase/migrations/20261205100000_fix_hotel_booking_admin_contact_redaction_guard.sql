@@ -64,19 +64,29 @@ begin
     -- Admin updates may change only manual-UPI verification metadata.
     -- The dedicated BEFORE UPDATE OF manual_upi_status trigger independently
     -- enforces pending -> paid/rejected, active-admin authorization and audit.
-    if (to_jsonb(new) - array[
-          'manual_upi_status',
-          'utr_verification_note',
-          'utr_verified_by',
-          'utr_verified_at'
-        ])
-       is distinct from
-       (to_jsonb(old) - array[
-          'manual_upi_status',
-          'utr_verification_note',
-          'utr_verified_by',
-          'utr_verified_at'
-        ]) then
+    if ((
+          to_jsonb(new) - array[
+            'manual_upi_status',
+            'utr_verification_note',
+            'utr_verified_by',
+            'utr_verified_at'
+          ]
+        ) is distinct from (
+          to_jsonb(old) - array[
+            'manual_upi_status',
+            'utr_verification_note',
+            'utr_verified_by',
+            'utr_verified_at'
+          ]
+        ))
+       or (
+          (new.manual_upi_status is not distinct from old.manual_upi_status)
+          and (
+            new.utr_verification_note is distinct from old.utr_verification_note
+            or new.utr_verified_by is distinct from old.utr_verified_by
+            or new.utr_verified_at is distinct from old.utr_verified_at
+          )
+       ) then
       raise exception 'Admins may only verify hotel manual UPI submissions';
     end if;
     return new;
