@@ -742,7 +742,7 @@ window.mountDashboardUtilityMenu = function(role) {
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'referral\')" style="width:100%;text-align:left;padding:14px;background:#fff3e0;border:1px solid #ffd39b;font-weight:800;box-sizing:border-box;cursor:pointer;">🔗 Referral Program & Commission Flow</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'terms\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">📄 Terms & Conditions</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'privacy\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">🔒 Privacy Policy</button>' +
-        '<div id="toursetu-push-preferences"></div>' +
+        '<div id="toursetu-push-preferences" style="display:block;width:100%;margin-top:2px;"></div>' +
         '</div></div>';
     document.body.appendChild(root);
 };
@@ -1993,6 +1993,7 @@ async function renderCustomerHomepage(user, options = {}) {
         event.preventDefault();
         const selected = app.querySelector('input[name="search-type"]:checked')?.value || 'agency';
         window.activeCustomerSearchType = selected;
+        window.customerRequestsViewActive = true;
         const button = app.querySelector('[data-action="customer-requests"]');
         if (button) { button.disabled = true; button.textContent = 'LOADING REQUESTS...'; }
         try {
@@ -2025,6 +2026,9 @@ async function renderCustomerHomepage(user, options = {}) {
  * Dynamic Switch Logic (Agency vs Hotel)
  */
 window.toggleCustomerSearchType = function() {
+    window.customerRequestsViewActive = false;
+    const customerList = document.getElementById('customer-pkg-list');
+    if (customerList) customerList.dataset.view = 'packages';
     const selectedType = window.activeCustomerSearchType || document.querySelector('input[name="search-type"]:checked')?.value || 'agency';
     const filterBox = document.getElementById('agency-filter-box');
     const resultTitle = document.getElementById('result-title');
@@ -2610,6 +2614,7 @@ function showHotelBookingSuccessModal(bookingId, grandTotal, checkIn, checkOut, 
     view.textContent = 'View My Requests';
     view.addEventListener('click', () => {
         overlay.remove();
+        window.customerRequestsViewActive = true;
         if (typeof window.renderCustomerRequests === 'function') void window.renderCustomerRequests();
     });
     const close = document.createElement('button');
@@ -3431,6 +3436,8 @@ window.updateCityDropdown = () => {
 
 window.renderCustomerRequests = async () => {
     const container = document.getElementById('customer-pkg-list');
+    if (!window.customerRequestsViewActive) return;
+    if (container) container.dataset.view = 'customer-requests';
     const resultTitle = document.getElementById('result-title');
     const resultSubtitle = document.getElementById('result-subtitle');
 
@@ -4764,6 +4771,9 @@ function renderPackageCards(data, isFiltered) {
 }
 
 window.searchMatchedAgencies = async function() {
+    window.customerRequestsViewActive = false;
+    const customerList = document.getElementById('customer-pkg-list');
+    if (customerList) customerList.dataset.view = 'packages';
     const requestId = ++customerOperatorSearchRequestId;
     const start = document.getElementById('search-start')?.value?.trim() || '';
     const dest = document.getElementById('search-dest')?.value?.trim() || '';
@@ -15753,7 +15763,9 @@ function subscribeTaxiCustomerRequests(customerId){
 }
 
 async function renderTaxiCustomerRequests(){
+    if (!window.customerRequestsViewActive) return;
     const container=document.getElementById('customer-pkg-list');
+    if (container) container.dataset.view='taxi-requests';
     const title=document.getElementById('result-title'),subtitle=document.getElementById('result-subtitle');
     if(title)title.textContent='My Taxi Requests';
     if(subtitle)subtitle.textContent='Live status updates from your independent taxi drivers';
@@ -15801,6 +15813,7 @@ async function renderTaxiCustomerRequests(){
 
 const originalRenderCustomerRequests=window.renderCustomerRequests;
 window.renderCustomerRequests=async function(){
+    if (!window.customerRequestsViewActive) return;
     const selected=document.querySelector('input[name="search-type"]:checked')?.value||'agency';
     if(selected==='taxi')return renderTaxiCustomerRequests();
     if(typeof originalRenderCustomerRequests==='function')return originalRenderCustomerRequests();
