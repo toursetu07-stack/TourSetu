@@ -121,7 +121,7 @@
     const kind=button.dataset.kind,id=button.dataset.id,decision=button.dataset.regAction;
     const note=decision==='denied'?(window.prompt('Optional reason for denial:','')??null):'';
     if(note===null)return;
-    if(!window.confirm(decision==='approved'?'Approve and unhide this driver account and activate its vehicle listings?':kind==='driver'?'PERMANENTLY DELETE this driver account? This removes the Auth user, driver profile, vehicle listings and all uploaded driver documents. This cannot be undone.':'Deny and keep this '+kind+' account hidden?'))return;
+    if(!window.confirm(decision==='approved'?(kind==='driver'?'Approve and unhide this driver account and activate its vehicle listings?':'Approve and unhide this '+kind+' registration?'):kind==='driver'?'PERMANENTLY DELETE this driver account? This removes the Auth user, driver profile, vehicle listings and all uploaded driver documents. This cannot be undone.':'Deny and keep this '+kind+' account hidden?'))return;
     button.disabled=true;
     let result;
     const {data:authData,error:authError}=await db.auth.getUser();
@@ -136,7 +136,7 @@
       else{const {data:vehicles,error:vehiclesError}=await db.from('driver_vehicles').select('id,status').eq('driver_id',id);const inactive=(vehicles||[]).filter(v=>v.status!=='active');result={data,error:vehiclesError||(inactive.length?new Error('Approval saved but one or more vehicle listings are not active. Please retry or inspect the approval trigger.'):null)};}
     }
     if(result?.error){$('registration-review-status').textContent='Could not save decision: '+result.error.message;button.disabled=false;return;}
-    $('registration-review-status').textContent=kind+(decision==='denied'?' account and uploaded documents permanently deleted.':' registration approved and vehicle listings activated in the database.');
+    $('registration-review-status').textContent=kind==='driver'&&decision==='denied'?'Driver account and uploaded documents permanently deleted.':kind==='driver'?'Driver registration approved and vehicle listings activated in the database.':kind+' registration marked '+decision+'.';
     await load();
   }
   document.addEventListener('click',e=>{const b=e.target instanceof Element?e.target.closest('[data-reg-action]'):null;if(b&&!b.disabled)void decide(b);});
