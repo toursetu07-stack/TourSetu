@@ -1048,7 +1048,7 @@ pre, code {
 #customer-pkg-list .hotel-request-card .compact-request-details > div > div:last-child { font-size:12px !important; font-weight:750 !important; }
 #customer-pkg-list .agency-request-card .agency-request-meta { grid-template-columns:repeat(3,minmax(0,1fr)); }
 #customer-pkg-list .agency-request-card .agency-request-meta > div { min-width:0; margin:0 !important; line-height:1.3; }
-#customer-pkg-list .agency-request-card .agency-request-meta > div:nth-child(n+4) { grid-column:1/-1; }
+#customer-pkg-list .agency-request-card .agency-request-meta > div { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
 #customer-pkg-list .agency-request-card .compact-agency-status { margin-top:6px !important; padding:7px 9px !important; }
 #customer-pkg-list .agency-request-card .compact-agency-status p { font-size:11px !important; margin:0 0 2px !important; }
 #customer-pkg-list .agency-request-card .compact-agency-status small { font-size:10px; line-height:1.3; }
@@ -1062,7 +1062,6 @@ pre, code {
   #customer-pkg-list .hotel-request-card .compact-request-details { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:7px 8px !important; }
   #customer-pkg-list .agency-request-card .agency-request-meta,
   #customer-pkg-list .taxi-request-card .taxi-request-meta { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-  #customer-pkg-list .agency-request-card .agency-request-meta > div:nth-child(n+4) { grid-column:1/-1; }
   #customer-pkg-list .request-card-topline { gap:6px; }
   #customer-pkg-list .request-card-primary-action,
   #customer-pkg-list .request-card-secondary-action { white-space:normal; }
