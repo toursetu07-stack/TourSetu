@@ -3775,12 +3775,14 @@ if (selectedType === 'hotel') {
         card.style.cssText='background:#fff;padding:14px;border-left:5px solid '+statusColor+';position:relative;box-shadow:0 4px 15px rgba(0,0,0,.05);border-radius:15px;';
 
         const header=document.createElement('div');
-        header.style.cssText='display:flex;justify-content:space-between;align-items:flex-start;gap:15px;';
+        header.className='request-card-topline';
+        header.style.cssText='display:flex;justify-content:space-between;align-items:flex-start;gap:10px;';
         const identity=document.createElement('div');
         appendAgencyText(identity,'h3',b.package_title||'Package','margin:0 0 10px;color:#2d3436;');
 
         const meta=document.createElement('div');
-        meta.style.cssText='font-size:13px;color:#636e72;';
+        meta.className='request-card-meta agency-request-meta';
+        meta.style.cssText='font-size:12px;color:#636e72;';
         const travelLabel=b.travel_date?new Date(b.travel_date).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}):'Not Set';
         appendAgencyText(meta,'div','📅 Travel Date: '+travelLabel,'margin-bottom:6px;color:#e67e22;font-weight:bold;');
         appendAgencyText(meta,'div','🚗 Vehicles: '+(b.selected_vehicles||'Not specified'),'margin-bottom:4px;');
@@ -3800,11 +3802,12 @@ if (selectedType === 'hotel') {
             if(Number(b.vaishno_pitthu_price)>0)vaishno.push('🎒 Pithoo ('+Number(b.vaishno_pitthu_price)+')');
             if(vaishno.length)appendAgencyText(meta,'div','⛰️ Vaishno Devi Trek Selected: '+vaishno.join(' '),'margin-top:5px;color:#2980b9;font-size:12px;');
         }
-        appendAgencyText(meta,'div','Status: '+friendlyStatus,'margin-top:5px;font-weight:bold;color:'+statusColor+';');
+        appendAgencyText(meta,'div','Status: '+friendlyStatus,'margin-top:2px;font-weight:bold;color:'+statusColor+';');
         identity.appendChild(meta);
 
         const actions=document.createElement('div');
-        actions.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
+        actions.className='request-card-header-actions';
+        actions.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:6px;';
         if(canCancel){
             const cancelButton=document.createElement('button');
             cancelButton.type='button';
@@ -3818,7 +3821,7 @@ if (selectedType === 'hotel') {
         card.appendChild(header);
 
         const statusPanel=document.createElement('div');
-        statusPanel.className='compact-agency-status';
+        statusPanel.className='compact-agency-status request-card-note';
         statusPanel.style.cssText='margin-top:9px;padding:9px 11px;border-radius:9px;text-align:left;background:'+(paid?'#f0fff4':cancelled?'#f1f2f6':denied?'#ffeaa7':'#f8f9fa')+';border:1px solid '+(paid?'#2ecc71':'#eee')+';';
 
         if(paid){
@@ -3855,6 +3858,7 @@ if (selectedType === 'hotel') {
         if(hasSubmittedUtr && Number.isFinite(vendorBalanceAmount) && vendorBalanceAmount>=0) {
             const balanceNotice=document.createElement('div');
             balanceNotice.setAttribute('role','status');
+            balanceNotice.classList.add('request-card-base-price');
             balanceNotice.style.cssText='margin-top:9px;padding:9px 11px;background:#ecfdf5;border:1px solid #10b981;border-radius:9px;color:#064e3b;font-size:12px;line-height:1.4;';
             const balanceHeading=document.createElement('strong');balanceHeading.textContent='💰 100% Vendor Base Price — '+moneyInr(vendorBalanceAmount);balanceHeading.style.cssText='display:block;font-size:13px;margin-bottom:3px;white-space:nowrap;';
             const balanceText=document.createElement('span');balanceText.textContent='Tour start date par vendor base price ka 100% seedhe agency ko pay karein. TourSetu commission alag se upfront pay hota hai.';balanceText.style.cssText='display:block;font-weight:700;';
@@ -15739,12 +15743,17 @@ async function renderTaxiCustomerRequests(){
         const h=document.createElement('h3');h.textContent=(t.vehicle_type||'Taxi')+' · '+(t.vehicle_model||'Vehicle');h.style.margin='0 0 8px;';
         const badge=document.createElement('span');badge.textContent=status==='pending'?'Waiting for taxi approval':status==='approved'?'Taxi Approved':status==='denied'?'Denied':status==='cancelled'?'Cancelled':status.toUpperCase();
         badge.style.cssText='display:inline-block;padding:6px 11px;border-radius:20px;background:'+(status==='approved'?'#e8f7ee':status==='denied'?'#ffe9e9':status==='cancelled'?'#eef1f3':'#fff4df')+';color:'+(status==='approved'?'#187443':status==='denied'?'#b42318':status==='cancelled'?'#475467':'#9a5a1c')+';font-size:11px;font-weight:900;';
-        const details=document.createElement('p');details.textContent='Pickup: '+(t.pickup||'—')+' · Drop: '+(t.drop||'—')+' · Date: '+(t.travel_date||'—')+' · Driver: '+(t.driver_name||'Driver')+' · Starting Location: '+(t.starting_location||'—')+' · Fare estimate: ₹'+Number(t.fare_estimate||0).toLocaleString('en-IN');details.style.cssText='color:#64748b;font-size:12px;line-height:1.45;margin:8px 0;overflow-wrap:anywhere;';
-        const contactLine=document.createElement('p');contactLine.textContent=contacts.is_shared&&contacts.driver_phone?'Driver Contact (15% commission verified): '+contacts.driver_phone:'Driver contact locked — unlock after 15% commission verification';contactLine.style.cssText='margin:0 0 8px;color:'+(contacts.is_shared&&contacts.driver_phone?'#166534':'#92400e')+';font-size:12px;font-weight:800;';
-        card.append(h,badge,details,contactLine);
-        const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;';
+        const top=document.createElement('div');top.className='request-card-topline';
+        const identity=document.createElement('div');identity.className='request-card-identity';identity.append(h,badge);
+        const id=document.createElement('span');id.className='request-card-id';id.textContent='ID '+String(r.id||'').slice(0,8).toUpperCase();top.append(identity,id);
+        const details=document.createElement('div');details.className='request-card-meta taxi-request-meta';
+        const addMeta=(label,value,money=false)=>{const item=document.createElement('div');item.className='request-card-meta-item';const k=document.createElement('small');k.textContent=label;const v=document.createElement('strong');v.textContent=String(value??'—');if(money)v.className='request-card-money';item.append(k,v);details.appendChild(item);};
+        addMeta('PICKUP',t.pickup||'—');addMeta('DROP',t.drop||'—');addMeta('DATE',t.travel_date||'—');addMeta('DRIVER',t.driver_name||'Driver');addMeta('START',t.starting_location||'—');addMeta('FARE',new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(t.fare_estimate||0)),true);
+        const contactLine=document.createElement('p');contactLine.className='request-card-contact';contactLine.textContent=contacts.is_shared&&contacts.driver_phone?'🔓 Driver: '+contacts.driver_phone+' · 15% commission verified':'🔒 Driver contact unlocks after 15% commission verification';
+        card.append(top,details,contactLine);
+        const actions=document.createElement('div');actions.className='request-card-actions';actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;';
         if(status==='pending'||status==='approved'){
-            const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
+            const cancel=document.createElement('button');cancel.type='button';cancel.textContent='CANCEL REQUEST';cancel.className='request-card-secondary-action';cancel.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
             cancel.addEventListener('click',async()=>{
                 if(!confirm('Are you sure you want to cancel this taxi request?'))return;
                 const {error:cancelError}=await client.from('driver_service_requests').update({status:'cancelled'}).eq('id',r.id).eq('customer_id',user.id);
@@ -15752,7 +15761,7 @@ async function renderTaxiCustomerRequests(){
             });actions.appendChild(cancel);
         }
         if(status==='approved'){
-            const pay=document.createElement('button');pay.type='button';pay.textContent='Do Payment / Pay Now';pay.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#16a34a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
+            const pay=document.createElement('button');pay.type='button';pay.textContent='PROCEED TO PAYMENT';pay.className='request-card-primary-action';pay.style.cssText='border:0;border-radius:7px;padding:7px 11px;background:#16a34a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
             pay.addEventListener('click',()=>alert('Taxi request is approved. Secure taxi checkout is not configured yet; no payment has been taken.'));
             actions.appendChild(pay);
         }
