@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "https://toursetu.in" } });
   if (req.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
   const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   if (!token) return response({ error: "Admin authentication required" }, 401, origin);
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
