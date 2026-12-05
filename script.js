@@ -145,6 +145,32 @@ window.sendTourSetuBookingNotification = async function(bookingId, bookingType) 
         return { success: false, error };
     }
 };
+
+
+// Open the correct customer request list immediately after a successful insert.
+// Rendering is deliberately fire-and-forget so confirmation never waits on list/network work.
+window.openCustomerRequestsAfterBooking = function (bookingType) {
+    const type = ['agency', 'hotel', 'taxi'].includes(String(bookingType || '').toLowerCase())
+        ? String(bookingType).toLowerCase() : 'agency';
+    const radioValue = type === 'taxi' ? 'taxi' : type;
+    const radio = document.querySelector('input[name="search-type"][value="' + radioValue + '"]');
+    if (radio) radio.checked = true;
+    window.activeCustomerSearchType = radioValue;
+    window.customerRequestsViewActive = true;
+    const detailModal = document.getElementById('detail-modal');
+    if (detailModal) detailModal.style.display = 'none';
+    document.getElementById('hotel-booking-modal')?.remove();
+    document.getElementById('taxi-booking-modal')?.remove();
+    const list = document.getElementById('customer-pkg-list');
+    if (list) list.dataset.view = type === 'taxi' ? 'taxi-requests' : 'customer-requests';
+    if (typeof window.renderCustomerRequests === 'function') {
+        void window.renderCustomerRequests().catch(error => console.error('New booking request list refresh failed:', error));
+    }
+    requestAnimationFrame(() => {
+        (list || document.getElementById('result-title'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+};
+
 window.sendTourSetuBookingDecisionNotification = async function(bookingId, bookingType) {
     const id = String(bookingId || '').trim();
     const type = String(bookingType || '').trim().toLowerCase();
@@ -2633,6 +2659,10 @@ function showHotelBookingSuccessModal(bookingId, grandTotal, checkIn, checkOut, 
 
 // 4. Booking Submission Handler (Saves direct to Supabase SQL Table)
 window.submitHotelRoomBooking = async function(hotelName, roomType, location, pricePerNight, maxAvailableRooms, roomCategoryId) {
+    const confirmButton = document.getElementById('modal-confirm-btn');
+    const unlockSubmit = () => { if (confirmButton) { confirmButton.disabled = false; confirmButton.textContent = 'CONFIRM & PROCEED TO BOOK'; } };
+    if (confirmButton?.disabled) return;
+    if (confirmButton) { confirmButton.disabled = true; confirmButton.textContent = 'Sending...'; }
     const safeRoomCategoryId = /^\d+$/.test(String(roomCategoryId || '').trim())
         ? String(roomCategoryId).trim()
         : '';
@@ -2643,7 +2673,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
         ? Math.max(0, Number(pricePerNight))
         : 0;
     if (!safeRoomCategoryId || safeMaxAvailableRooms < 1) {
-        alert('This hotel room stock is no longer available.');
+        unlockSubmit(); alert('This hotel room stock is no longer available.');
         return;
     }
     const checkbox = document.getElementById('modal-agree-terms');
@@ -2657,7 +2687,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
     const customerPhoneDigits = customerPhone.replace(/\D/g, '');
 
     if (!customerPhoneInput || customerPhoneDigits.length !== 10) {
-        alert('Please enter a valid 10-digit mobile number.');
+        unlockSubmit(); alert('Please enter a valid 10-digit mobile number.');
         customerPhoneInput?.focus();
         return;
     }
@@ -2667,17 +2697,17 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
     const checkOut = checkOutInput.value;
 
     if (!checkIn || !checkOut) {
-        alert("Please select both Check-In and Check-Out dates.");
+        unlockSubmit(); alert("Please select both Check-In and Check-Out dates.");
         return;
     }
 
     if (qty <= 0) {
-        alert("Please select at least 1 room to book.");
+        unlockSubmit(); alert("Please select at least 1 room to book.");
         return;
     }
 
     if (!checkbox.checked) {
-        alert("Please accept the Cancellation & Refund Policy terms to proceed.");
+        unlockSubmit(); alert("Please accept the Cancellation & Refund Policy terms to proceed.");
         return;
     }
 
@@ -2687,7 +2717,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
     const nights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     if (checkIn < formatDateString(new Date()) || checkOut <= checkIn || checkOut < checkOutInput.min) {
-        alert("Check-Out date must be at least one day after Check-In date. Please choose valid stay dates.");
+        unlockSubmit(); alert("Check-Out date must be at least one day after Check-In date. Please choose valid stay dates.");
         return;
     }
 
@@ -2702,7 +2732,7 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
         const { data: { user } } = await client.auth.getUser();
 
         if (!user) {
-            alert("Please login first.");
+            unlockSubmit(); alert("Please login first.");
             return;
         }
 
@@ -2752,23 +2782,14 @@ window.submitHotelRoomBooking = async function(hotelName, roomType, location, pr
 
         if (error) throw error;
 
-        // Push the request to the hotel owner immediately. This is
-        // non-blocking so a push-provider outage cannot cancel the booking.
         const createdHotelBookingId = data?.[0]?.id;
-        if (createdHotelBookingId) {
-            await window.sendTourSetuBookingNotification(createdHotelBookingId, 'hotel');
-        }
-
         document.getElementById('hotel-booking-modal')?.remove();
-
-        // Show the customer's saved request list behind an immediate,
-        // accessible confirmation dialog with the new booking reference.
-        if (typeof window.renderCustomerRequests === 'function') {
-            await window.renderCustomerRequests();
-        }
-        showHotelBookingSuccessModal(data[0].id, grandTotal + Math.round(grandTotal * 0.15 * 100) / 100, checkIn, checkOut, qty);
+        showHotelBookingSuccessModal(createdHotelBookingId, grandTotal + Math.round(grandTotal * 0.15 * 100) / 100, checkIn, checkOut, qty);
+        window.openCustomerRequestsAfterBooking('hotel');
+        if (createdHotelBookingId) void window.sendTourSetuBookingNotification(createdHotelBookingId, 'hotel').catch(error => console.error('Hotel booking push failed in background:', error));
 
     } catch (err) {
+        unlockSubmit();
         console.error("Database Insert Error:", err);
         alert(`Booking failed: ${window.TourSetuDOM.escapeHTML(err?.message || 'Temporary loading error.')}`);
     }
@@ -4545,24 +4566,28 @@ async function calculatePackagePickupDistance(packageStartLocation, customerPick
     return {distanceKm,charge:Number((distanceKm*rate).toFixed(2)),origin:origin.displayName,destination:destination.displayName};
 }
 
-window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,agencyEmail){
-    const client=getClient(), {data:{user}}=await client.auth.getUser();
-    if(!user){alert("❌ Please login again before sending a booking request.");return;}
+window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,agencyEmail,submitButton){
+    const unlock = () => { if (submitButton) { submitButton.disabled = false; submitButton.textContent = 'SEND BOOKING REQUEST'; } };
+    const client=getClient();
+    let user = null;
+    try { const authResult = await client.auth.getUser(); user = authResult.data?.user || null; if (authResult.error) throw authResult.error; }
+    catch (error) { unlock(); alert('❌ ' + (error?.message || 'Unable to verify your login.')); return; }
+    if(!user){unlock();alert("❌ Please login again before sending a booking request.");return;}
     const pickupLocation=document.getElementById('cust-pickup-location')?.value.trim()||'';
     const pickupTime=document.getElementById('cust-pickup-time')?.value||'';
     const phone=document.getElementById('cust-phone')?.value.trim()||'';
     const travelDate=document.getElementById('cust-travel-date')?.value||'';
-    if(!pickupLocation||!pickupTime||!phone||!travelDate){alert("❌ Enter exact pickup location, preferred pickup time, travel date and 10-digit mobile number.");return;}
-    if(!/^[6-9]\d{9}$/.test(phone)){alert("❌ Please enter a valid 10-digit mobile number.");return;}
+    if(!pickupLocation||!pickupTime||!phone||!travelDate){unlock();alert("❌ Enter exact pickup location, preferred pickup time, travel date and 10-digit mobile number.");return;}
+    if(!/^[6-9]\d{9}$/.test(phone)){unlock();alert("❌ Please enter a valid 10-digit mobile number.");return;}
     const policy=document.getElementById('policy-consent');
-    if(policy&&!policy.checked){alert("❌ Please accept the Cancellation & Refund Policy.");return;}
+    if(policy&&!policy.checked){unlock();alert("❌ Please accept the Cancellation & Refund Policy.");return;}
     let totalPrice=0;
     const selectedVehicles=Array.from(document.querySelectorAll('.book-v-check:checked')).map(el=>{
         const id=String(el.dataset.id||''), rate=Number.parseFloat(el.dataset.rate)||0;
         const qty=Math.max(1,Number.parseInt(el.closest('.book-v-row')?.querySelector('.book-v-qty')?.value,10)||1);
         totalPrice+=rate*qty; return `${qty}x vehicle_id:${id}`;
     });
-    if(!selectedVehicles.length){alert("❌ Please select at least one vehicle to book.");return;}
+    if(!selectedVehicles.length){unlock();alert("❌ Please select at least one vehicle to book.");return;}
     const addonValues={keda_ghoda_qty:0,keda_dandi_qty:0,keda_kandi_qty:0,keda_pitthu_qty:0,vaishno_ghoda_qty:0,vaishno_palki_qty:0,vaishno_pitthu_qty:0};
     Object.keys(addonValues).forEach(key=>{const id=key==='keda_ghoda_qty'?'qty-ghoda':key==='keda_dandi_qty'?'qty-dandi':key==='keda_kandi_qty'?'qty-kandi':key==='keda_pitthu_qty'?'qty-pitthu':key==='vaishno_ghoda_qty'?'qty-vaishno_ghoda':key==='vaishno_palki_qty'?'qty-vaishno_palki':'qty-vaishno_pitthu';addonValues[key]=Math.max(0,Number.parseInt(document.getElementById(id)?.value,10)||0);});
     document.querySelectorAll('.book-trek-check:checked').forEach(el=>{const rate=Number.parseFloat(el.dataset.rate)||0,qty=Math.max(1,Number.parseInt(document.getElementById('qty-'+el.dataset.id)?.value,10)||1);totalPrice+=rate*qty;});
@@ -4574,16 +4599,16 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
             agency_id:agencyId,agency_email:agencyEmail,...addonValues
         }]).select('id');
         if(error)throw error;
-        const createdBookingId=data?.[0]?.id;if(createdBookingId)await window.sendTourSetuBookingNotification(createdBookingId,'agency');
+        const createdBookingId=data?.[0]?.id;
         const commission=Math.round(totalPrice*.15*100)/100;
+        window.openCustomerRequestsAfterBooking('agency');
         alert(`✅ Booking request sent for ${new Date(travelDate).toLocaleDateString('en-IN')}.
 Pickup: ${pickupLocation} at ${pickupTime}
 Vendor base: ₹${totalPrice.toLocaleString('en-IN')}
 TourSetu commission (+15%): ₹${commission.toLocaleString('en-IN')}
 Estimated customer total: ₹${(totalPrice+commission).toLocaleString('en-IN')}`);
-        document.getElementById('detail-modal').style.display='none';
-        if(typeof window.renderCustomerRequests==='function')window.renderCustomerRequests();
-    }catch(e){console.error("Booking save error:",e);alert("❌ "+e.message);}
+        if (createdBookingId) void window.sendTourSetuBookingNotification(createdBookingId, 'agency').catch(error => console.error('Agency booking push failed in background:', error));
+    }catch(e){console.error("Booking save error:",e);unlock();alert("❌ "+e.message);}
 };
 
 // 7. MATCHING & CARD RENDERING — XSS-safe DOM implementation
@@ -5336,11 +5361,16 @@ window.showPackageDetails = function(pEncoded) {
     sendBtn.type = 'button';
     tourSetuSetStyles(sendBtn, 'flex:2 1 240px;background:#ff9f43;color:white;padding:15px;font-weight:800;cursor:pointer;border-radius:10px;border:none;font-size:15px;min-height:50px;');
     sendBtn.addEventListener('click', function() {
+        if (sendBtn.disabled) return;
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Sending...';
+        sendBtn.style.opacity = '.75';
         void window.handleBookingInquiry(
             String(p.id || ''),
             String(p.title || ''),
             String(p.agency_id || ''),
-            String(p.agency_email || '')
+            String(p.agency_email || ''),
+            sendBtn
         );
     });
 
@@ -15732,7 +15762,7 @@ function openTaxiBookingForm(vehicle){
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
     panel.addEventListener('submit',async event=>{
-        event.preventDefault();if(!policyCheck.checked){alert('Please accept the Cancellation & Refund Policy.');return;}submit.disabled=true;submit.textContent='Sending…';
+        event.preventDefault();if(!policyCheck.checked){alert('Please accept the Cancellation & Refund Policy.');return;}submit.disabled=true;submit.textContent='Sending...';
         try{
             const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)throw new Error('Please log in again.');
             const {data:profile}=await client.from('profiles').select('phone').eq('id',user.id).maybeSingle();
@@ -15745,9 +15775,8 @@ function openTaxiBookingForm(vehicle){
             const tripDetails={pickup:pickupField.input.value.trim(),drop:dropField.input.value.trim(),travel_date:dateField.input.value,pickup_time:pickupTime,pickup_time_24h:pickupTime24,pickup_datetime_local:pickupTime24?dateField.input.value+'T'+pickupTime24:null,pricing_model:fixedPackagePrice>0?'fixed_package':'per_km',price_per_km:perKmRate>0?perKmRate:null,fixed_package_price:fixedPackagePrice>0?fixedPackagePrice:null,fare_estimate:listedTripPrice>0?listedTripPrice:null,tour_destination:Array.isArray(vehicle.tour_destination)?vehicle.tour_destination[0]:(vehicle.tour_destination||''),customer_name:user.user_metadata?.full_name||user.email||'Customer',customer_phone:contactField.input.value.trim(),vehicle_type:vehicle.vehicle_type,vehicle_model:vehicle.make_model,driver_name:vehicle.driver_name,starting_location:vehicle.starting_location};
             const {data:createdTaxiRequest,error}=await client.from('driver_service_requests').insert({customer_id:user.id,driver_id:vehicle.driver_id,vehicle_id:vehicle.id,status:'pending',trip_details:tripDetails}).select('id').single();
             if(error)throw error;
-            if(createdTaxiRequest?.id)await window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver');
-            overlay.remove();alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
-            const taxiRadio=document.querySelector('input[name="search-type"][value="taxi"]');if(taxiRadio)taxiRadio.checked=true;await window.renderCustomerRequests();
+            overlay.remove();window.openCustomerRequestsAfterBooking('taxi');alert('Taxi request sent. Pickup: '+dateField.input.value+' at '+pickupTime+'. Waiting for taxi approval.');
+            if(createdTaxiRequest?.id)void window.sendTourSetuBookingNotification(createdTaxiRequest.id,'driver').catch(error=>console.error('Taxi booking push failed in background:',error));
         }catch(e){alert(e.message||'Unable to send taxi request.');submit.disabled=false;submit.textContent='Send Taxi Request';}
     });
 }
