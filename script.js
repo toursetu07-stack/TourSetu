@@ -1552,7 +1552,7 @@ function renderPasswordResetUI() {
         <form id="passwordResetForm" method="post" action="/signin" autocomplete="on" data-ts-csp-submit="handlePasswordUpdate()">
         <input type="password" id="new-password" name="new-password" placeholder="New Password" autocomplete="new-password" minlength="8" required aria-label="New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
         <input type="password" id="confirm-new-password" name="confirm-password" placeholder="Confirm New Password" autocomplete="new-password" minlength="8" required aria-label="Confirm New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
-        <button type="submit" data-ts-csp-click="handlePasswordUpdate()" style="background:#ff9f43;color:white;width:100%;padding:14px;border-radius:8px;font-weight:bold;cursor:pointer;border:none;margin-top:12px;font-size:16px;">Set New Password</button>
+        <button type="submit" style="background:#ff9f43;color:white;width:100%;padding:14px;border-radius:8px;font-weight:bold;cursor:pointer;border:none;margin-top:12px;font-size:16px;">Set New Password</button>
         </form>
         <button type="button" data-ts-csp-click="clearAuthRecoveryUrl();isLoginMode=true;renderAuthUI();" style="background:#f1f2f6;color:#2d3436;width:100%;padding:12px;border-radius:8px;font-weight:700;cursor:pointer;border:none;margin-top:10px;">Back to Login</button>
         <div id="status" style="margin-top:15px;font-size:13px;font-weight:bold;"></div>
