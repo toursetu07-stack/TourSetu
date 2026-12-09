@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v||0));
-  const pretty=v=>String(v||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const pretty=v=>v==='pending'?'Pending Payout':String(v||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
   let rows=[];
   function status(text,error=false){const el=$('referral-payout-status');if(el){el.textContent=text;el.classList.toggle('error',error);}}
   function render(){
@@ -24,8 +24,8 @@
       const referrer='<strong>'+esc(r.referrer_name)+'</strong><br><small>'+esc(r.referrer_phone||'Phone not recorded')+'</small><br><small>'+esc(r.referrer_email||'Email not recorded')+'</small>';
       const referred='<strong>'+esc(r.referred_name)+'</strong><br><small>'+esc(r.referred_email||r.referred_user_id)+'</small><br><small>'+esc(pretty(r.source_type))+' · #'+esc(r.booking_id || r.source_booking_id)+'</small>';
       const booking='<strong>'+money(r.booking_amount ?? r.payment_amount)+'</strong>';
-      const commission=money(r.platform_commission_amount);
-      const reward='<strong>'+money(r.referrer_commission_amount ?? r.referral_reward_amount)+'</strong>';
+      const commission='<strong>'+money(r.platform_commission_amount)+'</strong><br><small>15% of booking base</small>';
+      const reward='<strong>'+money(r.referrer_commission_amount ?? r.referral_reward_amount)+'</strong><br><small>10% of platform commission · 1.5% of booking base</small>';
       const state='<span class="badge '+esc(r.status)+'">'+esc(pretty(r.status))+'</span>'+(r.payout_reference?'<br><small>Ref: '+esc(r.payout_reference)+'</small>':'')+(r.payout_note?'<br><small>'+esc(r.payout_note)+'</small>':'');
       const action=r.status==='pending'?'<button class="primary" type="button" data-referral-paid="'+esc(r.id)+'">Mark Paid</button>':r.status==='paid'?'<small>Paid '+esc(r.paid_at?new Date(r.paid_at).toLocaleString('en-IN'):'')+'</small>':'—';
       tr.innerHTML='<td>'+referrer+'</td><td>'+referred+'</td><td>'+booking+'</td><td>'+commission+'</td><td>'+reward+'</td><td>'+state+'</td><td>'+action+'</td>';
