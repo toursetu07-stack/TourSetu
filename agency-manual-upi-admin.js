@@ -84,7 +84,7 @@
     $('kpi-confirmed').textContent=bookings.filter(x=>x.payment_status==='confirmed').length;
     $('kpi-token').textContent=money(bookings.filter(x=>x.payment_status==='confirmed').reduce((s,x)=>s+Number(x.platform_token_amount||0),0));
     $('kpi-vendor-received').textContent=bookings.filter(x=>x.vendor_balance_status==='received').length;
-    renderPackages();renderBookings();renderLegacyBookings();msg('Dashboard updated.');
+    renderPackages();renderBookings();renderLegacyBookings();msg('Dashboard updated.');if(typeof window.loadAdminReferralPayouts==='function')await window.loadAdminReferralPayouts();
   }
   function renderPackages(){
     const q=$('package-search').value.trim().toLowerCase();
