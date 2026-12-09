@@ -780,20 +780,20 @@ window.openTourSetuLegalPanel = function(type) {
     if (existing) existing.remove();
     const content = {
         referral: '<div style="font-family:Arial,sans-serif;">' +
-            '<div style="text-align:center;margin-bottom:18px;"><div style="font-size:30px;">🔗</div><h2 style="margin:4px 0;color:#2d3436;">TourSetu Referral Program</h2><p style="margin:0;color:#666;font-size:13px;">User A shares a personal referral link → User B joins and completes an eligible paid booking → User A receives 10% of the platform commission.</p></div>' +
+            '<div style="text-align:center;margin-bottom:18px;"><div style="font-size:30px;">🔗</div><h2 style="margin:4px 0;color:#2d3436;">TourSetu Referral Program</h2><p style="margin:0;color:#666;font-size:13px;">User A shares a personal referral link → User B joins and completes an eligible tour booking → User A receives 10% of the platform commission.</p></div>' +
             '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:20px 0;">' +
-                '<div style="width:100%;padding:14px;border:2px solid #ff9f43;border-radius:12px;background:#fff8ef;text-align:center;"><b>👤 USER A</b><br><span style="font-size:12px;color:#666;">Gets a unique referral link</span><br><code style="font-size:11px;">toursetu.pages.dev/?ref=TS-XXXXXXXXXX</code></div>' +
+                '<div style="width:100%;padding:14px;border:2px solid #ff9f43;border-radius:12px;background:#fff8ef;text-align:center;"><b>👤 USER A</b><br><span style="font-size:12px;color:#666;">Gets a unique referral link</span><br><code style="font-size:11px;">toursetu.in/signin?ref=TS-XXXXXXXXXX</code></div>' +
                 '<div style="font-size:24px;color:#ff9f43;">↓ SHARE LINK ↓</div>' +
                 '<div style="width:100%;padding:14px;border:2px solid #3498db;border-radius:12px;background:#f4faff;text-align:center;"><b>👤 USER B</b><br><span style="font-size:12px;color:#666;">Opens the link, signs in/signs up and makes a booking</span></div>' +
                 '<div style="font-size:24px;color:#ff9f43;">↓ PAYMENT SUCCESS ↓</div>' +
                 '<div style="width:100%;padding:14px;border:2px solid #2ecc71;border-radius:12px;background:#f3fff7;text-align:center;"><b>💳 ELIGIBLE PAID BOOKING</b><br><span style="font-size:12px;color:#666;">TourSetu records the payment and referral attribution</span></div>' +
                 '<div style="display:flex;width:100%;gap:10px;flex-wrap:wrap;justify-content:center;">' +
-                    '<div style="flex:1;min-width:210px;padding:14px;border-radius:12px;background:#fafafa;border:1px solid #ddd;text-align:center;"><b>🏢 AGENCY BOOKING</b><br><span style="font-size:12px;">Platform commission = <b>15%</b><br>User A gets <b>10% of that 15%</b><br><strong>Effective referral earning = 1.5% of payment</strong></span></div>' +
-                    '<div style="flex:1;min-width:210px;padding:14px;border-radius:12px;background:#fafafa;border:1px solid #ddd;text-align:center;"><b>🏨 HOTEL BOOKING</b><br><span style="font-size:12px;">Platform commission = <b>4%</b><br>User A gets <b>10% of that 4%</b><br><strong>Effective referral earning = 0.4% of payment</strong></span></div>' +
+                    '<div style="flex:1;min-width:210px;padding:14px;border-radius:12px;background:#fafafa;border:1px solid #ddd;text-align:center;"><b>🏢 AGENCY BOOKING</b><br><span style="font-size:12px;">Platform commission = <b>15%</b><br>User A gets <b>10% of that 15%</b><br><strong>Effective referral earning = 1.5% of eligible booking base</strong></span></div>' +
+                    '<div style="flex:1;min-width:210px;padding:14px;border-radius:12px;background:#fafafa;border:1px solid #ddd;text-align:center;"><b>🏨 HOTEL BOOKING</b><br><span style="font-size:12px;">Platform commission = <b>15%</b><br>User A gets <b>10% of that 15%</b><br><strong>Effective referral earning = 1.5% of eligible booking base</strong></span></div>' +
                 '</div>' +
-                '<div style="width:100%;padding:14px;border:2px solid #9b59b6;border-radius:12px;background:#fbf6ff;text-align:center;"><b>💰 USER A REFERRAL EARNING</b><br><span style="font-size:12px;color:#666;">The earning is recorded in the TourSetu referral ledger after the eligible payment is recorded as paid.</span></div>' +
+                '<div style="width:100%;padding:14px;border:2px solid #9b59b6;border-radius:12px;background:#fbf6ff;text-align:center;"><b>💰 USER A REFERRAL EARNING</b><br><span style="font-size:12px;color:#666;">The earning is recorded once the referred booking is completed and its platform commission is confirmed; payout remains Pending until Admin marks it Paid.</span></div>' +
             '</div>' +
-            '<div style="padding:14px;background:#f8f9fa;border-radius:12px;font-size:12px;color:#555;"><b>Example — Agency:</b> ₹10,000 payment → 15% platform commission = ₹1,500 → 10% of ₹1,500 = <b>₹150 referral earning for User A</b>.<br><br><b>Example — Hotel:</b> ₹10,000 payment → 4% platform commission = ₹400 → 10% of ₹400 = <b>₹40 referral earning for User A</b>.</div>' +
+            '<div style="padding:14px;background:#f8f9fa;border-radius:12px;font-size:12px;color:#555;"><b>Example — Agency:</b> ₹10,000 payment → 15% platform commission = ₹1,500 → 10% of ₹1,500 = <b>₹150 referral earning for User A</b>.<br><br><b>Example — Hotel:</b> ₹10,000 eligible booking base → 15% platform commission = ₹1,500 → 10% of ₹1,500 = <b>₹150 referral earning for User A</b>.</div>' +
             '<h3 style="margin-bottom:8px;">Referral Rules</h3><ul style="font-size:12px;color:#555;line-height:1.7;"><li>Referral attribution is linked to the referral code used by User B.</li><li>The reward is created only for an eligible paid booking.</li><li>A booking can create the referral reward only once.</li><li>Referral earnings are recorded in the platform ledger; actual payout/withdrawal is subject to TourSetu payout rules and availability.</li><li>Self-referrals are not eligible.</li></ul>' +
         '</div>',
         terms: customerMarketplaceTermsHtml(),
@@ -1887,7 +1887,7 @@ async function handleAuth(){
             }
             await routeAuthenticatedUser(data.user);return;
         }
-        const metadata={role,is_approved:role==='customer'};
+        const pendingReferralCode=(()=>{try{return (localStorage.getItem(REFERRAL_STORAGE_KEY)||'').trim();}catch(_){return '';}})();const metadata={role,is_approved:role==='customer',...(pendingReferralCode?{referral_code:pendingReferralCode}:{})};
         if(role==='agency'){metadata.gst=document.getElementById('gst-no')?.value.trim()||'';metadata.reg_no=document.getElementById('biz-reg')?.value.trim()||'';metadata.phone=document.getElementById('biz-phone')?.value.trim()||'';metadata.license='';}
         else if(role==='hotel'){metadata.phone=document.getElementById('hotel-phone')?.value.trim()||'';metadata.business_name='';metadata.gst='';metadata.reg_no='';metadata.license='';}
         const redirectUrl=TOURSETU_AUTH_REDIRECT_URL;
