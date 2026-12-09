@@ -15,7 +15,7 @@
     if(!body)return;
     const filtered=rows.filter(r=>(!filter||r.status===filter)&&(!query||[
       r.referrer_name,r.referrer_phone,r.referrer_email,r.referred_name,r.referred_email,
-      r.source_booking_id,r.source_type,r.payout_reference
+      r.booking_id || r.source_booking_id,r.source_type,r.payout_reference
     ].some(v=>String(v||'').toLowerCase().includes(query))));
     body.replaceChildren();
     if(!filtered.length){body.innerHTML='<tr><td colspan="7">No referral payouts match this filter.</td></tr>';return;}
@@ -23,9 +23,9 @@
       const tr=document.createElement('tr');
       const referrer='<strong>'+esc(r.referrer_name)+'</strong><br><small>'+esc(r.referrer_phone||'Phone not recorded')+'</small><br><small>'+esc(r.referrer_email||'Email not recorded')+'</small>';
       const referred='<strong>'+esc(r.referred_name)+'</strong><br><small>'+esc(r.referred_email||r.referred_user_id)+'</small><br><small>'+esc(pretty(r.source_type))+' · #'+esc(r.source_booking_id)+'</small>';
-      const booking='<strong>'+money(r.booking_amount)+'</strong>';
+      const booking='<strong>'+money(r.booking_amount ?? r.payment_amount)+'</strong>';
       const commission=money(r.platform_commission_amount);
-      const reward='<strong>'+money(r.referral_reward_amount)+'</strong>';
+      const reward='<strong>'+money(r.referrer_commission_amount ?? r.referral_reward_amount)+'</strong>';
       const state='<span class="badge '+esc(r.status)+'">'+esc(pretty(r.status))+'</span>'+(r.payout_reference?'<br><small>Ref: '+esc(r.payout_reference)+'</small>':'')+(r.payout_note?'<br><small>'+esc(r.payout_note)+'</small>':'');
       const action=r.status==='pending'?'<button class="primary" type="button" data-referral-paid="'+esc(r.id)+'">Mark Paid</button>':r.status==='paid'?'<small>Paid '+esc(r.paid_at?new Date(r.paid_at).toLocaleString('en-IN'):'')+'</small>':'—';
       tr.innerHTML='<td>'+referrer+'</td><td>'+referred+'</td><td>'+booking+'</td><td>'+commission+'</td><td>'+reward+'</td><td>'+state+'</td><td>'+action+'</td>';
@@ -56,7 +56,7 @@
     if(reference===null)return;
     const note=window.prompt('Optional payout note:','');
     if(note===null)return;
-    if(!window.confirm('Mark '+money(row.referral_reward_amount)+' as PAID to '+(row.referrer_name||'this referrer')+'?'))return;
+    if(!window.confirm('Mark '+money((row.referrer_commission_amount ?? row.referral_reward_amount))+' as PAID to '+(row.referrer_name||'this referrer')+'?'))return;
     button.disabled=true;
     const {error}=await db.rpc('mark_referral_payout_paid',{
       p_reward_id:row.id,
