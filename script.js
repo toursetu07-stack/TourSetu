@@ -849,7 +849,8 @@ function isPasswordRecoveryUrl() {
     // (PKCE/OTP) or the URL fragment (implicit flow).
     const queryParams = new URLSearchParams(window.location.search || '');
     const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
-    return queryParams.get('type') === 'recovery' || hashParams.get('type') === 'recovery';
+    return queryParams.get('type') === 'recovery' || hashParams.get('type') === 'recovery' ||
+        queryParams.get('flow') === 'recovery' || hashParams.get('flow') === 'recovery';
 }
 
 function clearAuthRecoveryUrl() {
@@ -1337,10 +1338,10 @@ function renderAuthUI() {
       <div class="card" style="width:min(430px,100%);max-width:430px;margin:0 auto;padding:30px;background:white;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.1);border-radius:15px;font-family:Inter,sans-serif;">
         <h1 style="color:#ff9f43;margin-bottom:8px;">TourSetu</h1>
         <h2 id="form-title" style="margin-bottom:18px;">${isLoginMode?"Welcome Back":"Create Account"}</h2>
-        <form id="${isLoginMode?'loginForm':'registerForm'}" autocomplete="on" data-ts-csp-submit="handleAuth()" novalidate>
-        <input type="email" id="email" name="email" placeholder="Email Address" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
+        <form id="${isLoginMode?'loginForm':'registerForm'}" method="post" action="/signin" autocomplete="on" data-ts-csp-submit="handleAuth()">
+        <input type="email" id="email" name="email" required placeholder="Email Address" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
         <div class="password-wrapper" style="position: relative; width: 100%; display: block;">
-          <input type="password" id="${isLoginMode?'loginPassword':'registerPassword'}" name="password" placeholder="Password" autocomplete="${isLoginMode?'current-password':'new-password'}" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px 42px 12px 12px;box-sizing:border-box;margin:8px 0;border:1px solid #ddd;border-radius:8px;">
+          <input type="password" id="${isLoginMode?'loginPassword':'registerPassword'}" name="password" required placeholder="Password" autocomplete="${isLoginMode?'current-password':'new-password'}" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px 42px 12px 12px;box-sizing:border-box;margin:8px 0;border:1px solid #ddd;border-radius:8px;">
           <button type="button" id="${isLoginMode?'toggleLoginPassword':'toggleRegisterPassword'}" class="password-toggle-btn" aria-label="Show password" aria-pressed="false" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);width:auto;height:auto;background:none;border:none;padding:4px;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;color:#667085;"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
         </div>
         ${isLoginMode?'<div style="text-align:right;margin:-2px 0 8px;"><button type="button" data-ts-csp-click="handleForgotPassword()" style="background:none;border:0;color:#ff9f43;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0;">Forgot Password?</button></div>':''}
@@ -1530,7 +1531,7 @@ async function handleForgotPassword() {
     if (!client) { if (status) status.innerText = '❌ Supabase not initialized'; return; }
     if (status) status.innerText = '⏳ Sending password reset email...';
     try {
-        const redirectTo = TOURSETU_AUTH_REDIRECT_URL;
+        const redirectTo = 'https://toursetu.in/signin';
         const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
         if (error) throw error;
         if (status) status.innerHTML = '<div style="background:#eafaf1;padding:14px;border-radius:10px;border:1px solid #b7ebc6;color:#1e7e34;text-align:left;"><strong>📩 Password reset email sent</strong><br>If an account exists for <b>'+window.TourSetuDOM.escapeHTML(email)+'</b>, a password reset link has been sent. Please check your inbox.</div>';
@@ -1546,11 +1547,13 @@ function renderPasswordResetUI() {
     app.innerHTML = `
       <div class="card" style="max-width:520px;margin:50px auto;padding:32px;background:white;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.1);border-radius:15px;font-family:Inter,sans-serif;">
         <h1 style="color:#ff9f43;margin-bottom:8px;">TourSetu</h1>
-        <h2 style="margin-bottom:8px;">Update New Password</h2>
-        <p style="color:#636e72;font-size:13px;line-height:1.5;">Enter your new password below. This will become the password for this TourSetu account.</p>
-        <input type="password" id="new-password" placeholder="New Password" autocomplete="new-password" minlength="8" required aria-label="New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
-        <input type="password" id="confirm-new-password" placeholder="Confirm New Password" autocomplete="new-password" minlength="8" required aria-label="Confirm New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
-        <button type="button" data-ts-csp-click="handlePasswordUpdate()" style="background:#ff9f43;color:white;width:100%;padding:14px;border-radius:8px;font-weight:bold;cursor:pointer;border:none;margin-top:12px;font-size:16px;">Set New Password</button>
+        <h2 style="margin-bottom:8px;">Set Your New Password</h2>
+        <p style="color:#636e72;font-size:13px;line-height:1.5;">Choose a new password for your TourSetu account, then sign in normally with it.</p>
+        <form id="passwordResetForm" method="post" action="/signin" autocomplete="on" data-ts-csp-submit="handlePasswordUpdate()">
+        <input type="password" id="new-password" name="new-password" placeholder="New Password" autocomplete="new-password" minlength="8" required aria-label="New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
+        <input type="password" id="confirm-new-password" name="confirm-password" placeholder="Confirm New Password" autocomplete="new-password" minlength="8" required aria-label="Confirm New Password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
+        <button type="submit" data-ts-csp-click="handlePasswordUpdate()" style="background:#ff9f43;color:white;width:100%;padding:14px;border-radius:8px;font-weight:bold;cursor:pointer;border:none;margin-top:12px;font-size:16px;">Set New Password</button>
+        </form>
         <button type="button" data-ts-csp-click="clearAuthRecoveryUrl();isLoginMode=true;renderAuthUI();" style="background:#f1f2f6;color:#2d3436;width:100%;padding:12px;border-radius:8px;font-weight:700;cursor:pointer;border:none;margin-top:10px;">Back to Login</button>
         <div id="status" style="margin-top:15px;font-size:13px;font-weight:bold;"></div>
       </div>`;
@@ -1560,22 +1563,25 @@ async function handlePasswordUpdate() {
     const status = document.getElementById('status');
     const newPassword = document.getElementById('new-password')?.value || '';
     const confirmPassword = document.getElementById('confirm-new-password')?.value || '';
-    if (newPassword.length < 8) { if (status) status.innerText = '⚠️ Password must be at least 8 characters.'; return; }
+    if (newPassword.trim().length < 8) { if (status) status.innerText = '⚠️ Password must be at least 8 characters.'; return; }
     if (newPassword !== confirmPassword) { if (status) status.innerText = '⚠️ New password and confirm password do not match.'; return; }
 
     const client = getClient();
     if (!client) { if (status) status.innerText = '❌ Supabase not initialized'; return; }
-    const button = document.querySelector('button[data-ts-csp-click="handlePasswordUpdate()"]');
+    const button = document.querySelector('#passwordResetForm button[type="submit"]');
     if (button) button.disabled = true;
     if (status) status.innerText = '⏳ Updating password...';
 
     try {
         const { error } = await client.auth.updateUser({ password: newPassword });
         if (error) throw error;
+        const recoveryEmail = (await client.auth.getUser()).data?.user?.email || '';
         await client.auth.signOut();
         clearAuthRecoveryUrl();
         isLoginMode = true;
         renderAuthUI();
+        const loginEmail = document.getElementById('email');
+        if (loginEmail && recoveryEmail) loginEmail.value = recoveryEmail;
         const loginStatus = document.getElementById('status');
         if (loginStatus) loginStatus.innerHTML = '<div style="background:#eafaf1;padding:14px;border-radius:10px;border:1px solid #b7ebc6;color:#1e7e34;text-align:left;"><strong>✅ Password updated successfully.</strong><br>Your account password is now the new password you just set. Please login with it.</div>';
     } catch (err) {
