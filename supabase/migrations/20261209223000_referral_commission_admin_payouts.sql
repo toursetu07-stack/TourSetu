@@ -92,6 +92,49 @@ begin
 end;
 $function$;
 
+
+-- Capture the first-touch referral code at Auth signup, including accounts that
+-- require email confirmation and therefore have no immediate client session.
+create or replace function public.capture_signup_referral()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_code text;
+  v_referrer_id uuid;
+begin
+  v_code := nullif(btrim(new.raw_user_meta_data ->> 'referral_code'), '');
+  if v_code is null then
+    return new;
+  end if;
+
+  select rc.user_id
+    into v_referrer_id
+    from public.referral_codes rc
+   where upper(rc.code) = upper(v_code)
+   limit 1;
+
+  if v_referrer_id is null or v_referrer_id = new.id then
+    return new;
+  end if;
+
+  insert into public.referrals (referral_code, referrer_user_id, referred_user_id, first_login_at)
+  values (upper(v_code), v_referrer_id, new.id, now())
+  on conflict (referred_user_id) do nothing;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists capture_signup_referral on auth.users;
+create trigger capture_signup_referral
+after insert on auth.users
+for each row execute function public.capture_signup_referral();
+
+revoke all on function public.capture_signup_referral() from public, anon, authenticated;
+
 -- A dedicated, server-authorized read model. Auth user details are deliberately
 -- exposed only after checking the database-backed TourSetu admin allow-list.
 create or replace function public.get_admin_referral_payouts()
