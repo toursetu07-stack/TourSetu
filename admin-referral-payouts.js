@@ -22,7 +22,7 @@
     filtered.forEach(r=>{
       const tr=document.createElement('tr');
       const referrer='<strong>'+esc(r.referrer_name)+'</strong><br><small>'+esc(r.referrer_phone||'Phone not recorded')+'</small><br><small>'+esc(r.referrer_email||'Email not recorded')+'</small>';
-      const referred='<strong>'+esc(r.referred_name)+'</strong><br><small>'+esc(r.referred_email||r.referred_user_id)+'</small><br><small>'+esc(pretty(r.source_type))+' · #'+esc(r.source_booking_id)+'</small>';
+      const referred='<strong>'+esc(r.referred_name)+'</strong><br><small>'+esc(r.referred_email||r.referred_user_id)+'</small><br><small>'+esc(pretty(r.source_type))+' · #'+esc(r.booking_id || r.source_booking_id)+'</small>';
       const booking='<strong>'+money(r.booking_amount ?? r.payment_amount)+'</strong>';
       const commission=money(r.platform_commission_amount);
       const reward='<strong>'+money(r.referrer_commission_amount ?? r.referral_reward_amount)+'</strong>';
@@ -42,7 +42,7 @@
     const pending=rows.filter(r=>r.status==='pending');
     const paid=rows.filter(r=>r.status==='paid');
     $('referral-payout-pending-count').textContent=String(pending.length);
-    $('referral-payout-pending-total').textContent=money(pending.reduce((s,r)=>s+Number(r.referral_reward_amount||0),0));
+    $('referral-payout-pending-total').textContent=money(pending.reduce((s,r)=>s+Number(r.referrer_commission_amount ?? r.referral_reward_amount ?? 0),0));
     $('referral-payout-paid-count').textContent=String(paid.length);
     render();
     status('Loaded '+rows.length+' referral commission record(s).');
