@@ -6,7 +6,10 @@ alter table public.referral_rewards
   add column if not exists payout_reference text,
   add column if not exists payout_note text,
   add column if not exists paid_at timestamptz,
-  add column if not exists paid_by uuid references auth.users(id) on delete set null;
+  add column if not exists paid_by uuid references auth.users(id) on delete set null,
+  add column if not exists booking_id text generated always as (source_booking_id) stored,
+  add column if not exists booking_amount numeric(12,2) generated always as (payment_amount) stored,
+  add column if not exists referrer_commission_amount numeric(12,2) generated always as (referral_reward_amount) stored;
 
 create or replace function public.create_referral_reward(
   p_source_type text,
