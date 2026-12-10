@@ -8695,15 +8695,15 @@ window.showPackageForm = function(pEncoded = null) {
 
     const customSeatVehicles = pkgVehicles.filter(vehicle => vehicle && vehicle.custom_seat_option === true);
     const customSeatHtml = customSeatVehicles.map(vehicle => `
-        <div class="agency-custom-seat-row" data-custom-seat-row style="display:grid;grid-template-columns:minmax(120px,1fr) 90px 110px 75px auto;gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;">
-            <select class="v-custom-type" aria-label="Vehicle type" style="min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+        <div class="agency-custom-seat-row" data-custom-seat-row style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;">
+            <select class="v-custom-type" aria-label="Vehicle type" style="grid-column:1/-1;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
                 <option value="tempo" ${vehicle.custom_type === 'tempo' ? 'selected' : ''}>Tempo Traveler</option>
                 <option value="bus" ${vehicle.custom_type === 'bus' ? 'selected' : ''}>Bus</option>
             </select>
             <input class="v-custom-seats" type="number" min="1" max="100" step="1" placeholder="Seats" aria-label="Custom seat count" value="${Number(vehicle.seat_count) || ''}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
             <input class="v-custom-rate" type="number" min="0" step="0.01" placeholder="Rate ₹" aria-label="Vehicle rate" value="${Number(vehicle.rate) || ''}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
             <input class="v-custom-max" type="number" min="1" max="99" step="1" placeholder="Max" aria-label="Maximum units" value="${Math.max(1, Number(vehicle.max_cars) || 1)}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
-            <button type="button" data-remove-custom-seat style="border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;">Remove</button>
+            <button type="button" data-remove-custom-seat style="grid-column:1/-1;border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;">Remove</button>
         </div>`).join('');
 
     // =========================================
@@ -9144,12 +9144,12 @@ window.showPackageForm = function(pEncoded = null) {
     if (customSeatContainer && addCustomSeatButton) {
         const addCustomSeatRow = (type = 'tempo', seats = '', rate = '', max = 1) => {
             const row = document.createElement('div'); row.className='agency-custom-seat-row'; row.dataset.customSeatRow='1';
-            row.style.cssText='display:grid;grid-template-columns:minmax(120px,1fr) 90px 110px 75px auto;gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;';
+            row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;';
             const select=document.createElement('select');select.className='v-custom-type';select.setAttribute('aria-label','Vehicle type');
             [['tempo','Tempo Traveler'],['bus','Bus']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);});select.value=type;
             const makeInput=(cls,placeholder,label,value,min,maxValue)=>{const input=document.createElement('input');input.type='number';input.className=cls;input.placeholder=placeholder;input.setAttribute('aria-label',label);input.min=String(min);input.max=String(maxValue);input.step=cls==='v-custom-rate'?'0.01':'1';input.value=value===''?'':String(value);input.style.cssText='width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;';return input;};
             const seatsInput=makeInput('v-custom-seats','Seats','Custom seat count',seats,1,100),rateInput=makeInput('v-custom-rate','Rate ₹','Vehicle rate',rate,0,100000000),maxInput=makeInput('v-custom-max','Max','Maximum units',max,1,99);
-            const remove=document.createElement('button');remove.type='button';remove.dataset.removeCustomSeat='1';remove.textContent='Remove';remove.style.cssText='border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;';
+            const remove=document.createElement('button');remove.type='button';remove.dataset.removeCustomSeat='1';remove.textContent='Remove';remove.style.cssText='grid-column:1/-1;border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;';
             row.append(select,seatsInput,rateInput,maxInput,remove);customSeatContainer.appendChild(row);
         };
         addCustomSeatButton.addEventListener('click',()=>addCustomSeatRow());
