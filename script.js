@@ -4378,6 +4378,7 @@ window.updateLivePrice = function() {
         const qtyInput = document.getElementById('qty-' + checkbox.dataset.id);
         base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
     });
+    base += Math.max(0, Number(window.currentPickupDistanceCharge) || 0);
     const commission = Math.round(base * 0.15 * 100) / 100, total = base + commission;
     const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const baseEl = document.getElementById('live-base-display');
@@ -4511,9 +4512,11 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
     const selectedVehicles=Array.from(document.querySelectorAll('.book-v-check:checked')).map(el=>{
         const id=String(el.dataset.id||''), rate=Number.parseFloat(el.dataset.rate)||0;
         const qty=Math.max(1,Number.parseInt(el.closest('.book-v-row')?.querySelector('.book-v-qty')?.value,10)||1);
-        totalPrice+=rate*qty; return `${qty}x vehicle_id:${id}`;
+        const label=String(el.dataset.label||'Vehicle');
+        totalPrice+=rate*qty; return `${qty}x ${label}`;
     });
     if(!selectedVehicles.length){unlock();alert("❌ Please select at least one vehicle to book.");return;}
+    totalPrice += Math.max(0, Number(window.currentPickupDistanceCharge) || 0);
     const addonValues={keda_ghoda_qty:0,keda_dandi_qty:0,keda_kandi_qty:0,keda_pitthu_qty:0,vaishno_ghoda_qty:0,vaishno_palki_qty:0,vaishno_pitthu_qty:0};
     Object.keys(addonValues).forEach(key=>{const id=key==='keda_ghoda_qty'?'qty-ghoda':key==='keda_dandi_qty'?'qty-dandi':key==='keda_kandi_qty'?'qty-kandi':key==='keda_pitthu_qty'?'qty-pitthu':key==='vaishno_ghoda_qty'?'qty-vaishno_ghoda':key==='vaishno_palki_qty'?'qty-vaishno_palki':'qty-vaishno_pitthu';addonValues[key]=Math.max(0,Number.parseInt(document.getElementById(id)?.value,10)||0);});
     document.querySelectorAll('.book-trek-check:checked').forEach(el=>{const rate=Number.parseFloat(el.dataset.rate)||0,qty=Math.max(1,Number.parseInt(document.getElementById('qty-'+el.dataset.id)?.value,10)||1);totalPrice+=rate*qty;});
@@ -4522,6 +4525,8 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
             package_id:packageId,package_title:packageTitle,customer_id:user.id,customer_email:user.email,
             customer_address:pickupLocation+' | Preferred pickup time: '+pickupTime,customer_phone:phone,travel_date:travelDate,
             selected_vehicles:selectedVehicles.join(', '),total_price:Number(totalPrice.toFixed(2)),status:'pending',
+            pickup_distance_km:Number(window.currentPickupDistanceKm)||0,pickup_distance_charge:Number(window.currentPickupDistanceCharge)||0,
+            pickup_distance_origin:String(window.currentBookingPackage?.starting_location||''),pickup_distance_destination:String(document.getElementById('cust-city')?.value||''),
             agency_id:agencyId,agency_email:agencyEmail,...addonValues
         }]).select('id');
         if(error)throw error;
@@ -5112,6 +5117,7 @@ window.showPackageDetails = function(pEncoded) {
         check.className = 'book-v-check';
         check.setAttribute('data-id', String(vehicle.id ?? ''));
         check.setAttribute('data-rate', String(Number.parseFloat(vehicle.rate) || 0));
+        check.setAttribute('data-label', String(vehicle.name || 'Vehicle'));
         check.setAttribute('aria-label', 'Select ' + String(vehicle.name || 'vehicle'));
         tourSetuSetStyles(check, 'width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:0;flex:0 0 18px;cursor:pointer;accent-color:#ff9f43;');
 
@@ -5123,9 +5129,9 @@ window.showPackageDetails = function(pEncoded) {
         // Prefer the canonical vehicle name from the application definition.
         // This also fixes older packages that were saved before vehicle names
         // were persisted, without trusting arbitrary database text for identity.
-        const vehicleName = vehicleDefinition
-            ? vehicleDefinition.name
-            : String(vehicle.name || 'Vehicle');
+        const vehicleName = vehicle.custom_seat_option && Number(vehicle.seat_count) > 0
+            ? ((vehicle.custom_type === 'bus' ? 'Bus' : 'Tempo Traveler') + ' (' + Number(vehicle.seat_count) + ' Seater)')
+            : (vehicleDefinition ? vehicleDefinition.name : String(vehicle.name || 'Vehicle'));
 
         const vehicleNameNode = tourSetuCreateElement('div', vehicleName);
         tourSetuSetStyles(vehicleNameNode, 'font-weight:700;color:#2d3436;font-size:15px;');
@@ -8687,6 +8693,18 @@ window.showPackageForm = function(pEncoded = null) {
         </div>`;
     }).join('');
 
+    const customSeatVehicles = pkgVehicles.filter(vehicle => vehicle && vehicle.custom_seat_option === true);
+    const customSeatHtml = customSeatVehicles.map(vehicle => `
+        <div class="agency-custom-seat-row" data-custom-seat-row style="display:grid;grid-template-columns:minmax(120px,1fr) 90px 110px 75px auto;gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;">
+            <select class="v-custom-type" aria-label="Vehicle type" style="min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+                <option value="tempo" ${vehicle.custom_type === 'tempo' ? 'selected' : ''}>Tempo Traveler</option>
+                <option value="bus" ${vehicle.custom_type === 'bus' ? 'selected' : ''}>Bus</option>
+            </select>
+            <input class="v-custom-seats" type="number" min="1" max="100" step="1" placeholder="Seats" aria-label="Custom seat count" value="${Number(vehicle.seat_count) || ''}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
+            <input class="v-custom-rate" type="number" min="0" step="0.01" placeholder="Rate ₹" aria-label="Vehicle rate" value="${Number(vehicle.rate) || ''}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
+            <input class="v-custom-max" type="number" min="1" max="99" step="1" placeholder="Max" aria-label="Maximum units" value="${Math.max(1, Number(vehicle.max_cars) || 1)}" style="width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;">
+            <button type="button" data-remove-custom-seat style="border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;">Remove</button>
+        </div>`).join('');
 
     // =========================================
     // TOUR DURATION VALUE
@@ -8959,10 +8977,14 @@ window.showPackageForm = function(pEncoded = null) {
                 <b>Vehicle Pricing:</b>
             </p>
 
-            <div style="
-                margin-bottom:20px;
-            ">
+            <div style="margin-bottom:20px;">
                 ${vehicleHtml}
+                <div style="margin-top:14px;padding:14px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:10px;">
+                    <b style="display:block;margin-bottom:6px;color:#24476b;">Custom Tempo Traveler / Bus seat options</b>
+                    <small style="display:block;color:#52657a;margin-bottom:10px;">Add multiple variants with their own seat count, rate and available units.</small>
+                    <div id="agency-custom-seat-options">${customSeatHtml}</div>
+                    <button type="button" id="add-custom-seat-option" style="margin-top:8px;padding:9px 13px;background:#245b9b;color:#fff;border:0;border-radius:7px;font-weight:700;cursor:pointer;">+ Add Custom Seat Option</button>
+                </div>
             </div>
 
 
@@ -9117,6 +9139,24 @@ window.showPackageForm = function(pEncoded = null) {
         pickupStateSelect.addEventListener('change', window.__toursetuAgencyPackageStateChangeHandler);
     }
 
+    const customSeatContainer = document.getElementById('agency-custom-seat-options');
+    const addCustomSeatButton = document.getElementById('add-custom-seat-option');
+    if (customSeatContainer && addCustomSeatButton) {
+        const addCustomSeatRow = (type = 'tempo', seats = '', rate = '', max = 1) => {
+            const row = document.createElement('div'); row.className='agency-custom-seat-row'; row.dataset.customSeatRow='1';
+            row.style.cssText='display:grid;grid-template-columns:minmax(120px,1fr) 90px 110px 75px auto;gap:8px;align-items:center;padding:10px;background:#f4f8ff;border:1px solid #d7e5fb;border-radius:9px;margin:8px 0;';
+            const select=document.createElement('select');select.className='v-custom-type';select.setAttribute('aria-label','Vehicle type');
+            [['tempo','Tempo Traveler'],['bus','Bus']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);});select.value=type;
+            const makeInput=(cls,placeholder,label,value,min,maxValue)=>{const input=document.createElement('input');input.type='number';input.className=cls;input.placeholder=placeholder;input.setAttribute('aria-label',label);input.min=String(min);input.max=String(maxValue);input.step=cls==='v-custom-rate'?'0.01':'1';input.value=value===''?'':String(value);input.style.cssText='width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;';return input;};
+            const seatsInput=makeInput('v-custom-seats','Seats','Custom seat count',seats,1,100),rateInput=makeInput('v-custom-rate','Rate ₹','Vehicle rate',rate,0,100000000),maxInput=makeInput('v-custom-max','Max','Maximum units',max,1,99);
+            const remove=document.createElement('button');remove.type='button';remove.dataset.removeCustomSeat='1';remove.textContent='Remove';remove.style.cssText='border:0;background:#fee2e2;color:#991b1b;border-radius:6px;padding:8px;cursor:pointer;';
+            row.append(select,seatsInput,rateInput,maxInput,remove);customSeatContainer.appendChild(row);
+        };
+        addCustomSeatButton.addEventListener('click',()=>addCustomSeatRow());
+        customSeatContainer.addEventListener('click',event=>{if(event.target.closest('[data-remove-custom-seat]'))event.target.closest('[data-custom-seat-row]')?.remove();});
+        if (!customSeatContainer.children.length) addCustomSeatRow();
+    }
+
     window.populateAgencyCities();
     // Reconcile after the modal's injected DOM has completed the current render frame.
     requestAnimationFrame(() => {
@@ -9237,6 +9277,21 @@ window.processSave = async function(packageId = '') {
                 rate: rate,
                 max_cars: maxCars
             });
+        });
+
+        document.querySelectorAll('[data-custom-seat-row]').forEach((row, index) => {
+            const type = row.querySelector('.v-custom-type')?.value === 'bus' ? 'bus' : 'tempo';
+            const seatValue = row.querySelector('.v-custom-seats')?.value;
+            const rateValue = row.querySelector('.v-custom-rate')?.value;
+            const maxValue = row.querySelector('.v-custom-max')?.value;
+            const hasAnyValue = String(seatValue || '').trim() !== '' || String(rateValue || '').trim() !== '';
+            if (!hasAnyValue) return;
+            const seats = Number.parseInt(seatValue, 10), rate = Number(rateValue), maxCars = Number.parseInt(maxValue, 10);
+            if (!Number.isInteger(seats) || seats < 1 || seats > 100 || rateValue === '' || !Number.isFinite(rate) || rate < 0 || !Number.isInteger(maxCars) || maxCars < 1 || maxCars > 99) {
+                throw new Error('Each custom option needs a seat count (1–100), a valid rate, and available units (1–99).');
+            }
+            const name = (type === 'bus' ? 'Bus' : 'Tempo Traveler') + ' (' + seats + ' Seater)';
+            vehicles.push({ id: 'custom_' + type + '_' + seats + '_' + index, name, rate: Number(rate.toFixed(2)), max_cars: maxCars, custom_seat_option: true, custom_type: type, seat_count: seats });
         });
 
         // Use the same Supabase Auth session used by the rest of TourSetu.
