@@ -348,7 +348,7 @@ async function main() {
     }
     if (table === "bookings") {
       const raw = String(row.selected_vehicles || "").trim();
-      const matches = [...raw.matchAll(/(\\d+)\\s*x\\s*vehicle_id:([A-Za-z0-9_-]+)/gi)];
+      const matches = [...raw.matchAll(/(\d+)\s*x\s*vehicle_id:([A-Za-z0-9_-]+)/gi)];
       if (matches.length && row.package_id != null) {
         const packageId = Number(row.package_id);
         if (Number.isFinite(packageId)) {
@@ -363,7 +363,7 @@ async function main() {
           return [row.package_title || pkg?.title, ...named].filter(Boolean).join(" · ");
         }
       }
-      const cleaned = raw.replace(/vehicle_id:([A-Za-z0-9_-]+)/gi, "Vehicle $1").replace(/\\s*,\\s*/g, " · ");
+      const cleaned = raw.replace(/vehicle_id:([A-Za-z0-9_-]+)/gi, "Vehicle $1").replace(/\s*,\s*/g, " · ");
       return [row.package_title, cleaned].filter(Boolean).join(" · ") || String(row.package_id || "Agency package");
     }
     return String(row.package_title || row.package_id || "Agency package");
