@@ -540,10 +540,13 @@ Deno.serve(async (req: Request) => {
     if (type === "INSERT") result = await handlers.bookingRequestEmail(table, row);
     else {
       const utrResult = await handlers.utrDecisionEmail(table, row, oldRow);
-      if (!(utrResult && typeof utrResult === "object" && "skipped" in utrResult && (utrResult as { skipped: string }).skipped === "table_has_no_utr_state")) {
-        result = utrResult;
-      } else {
+      const utrSkip = utrResult && typeof utrResult === "object" && "skipped" in utrResult
+        ? String((utrResult as { skipped: unknown }).skipped)
+        : "";
+      if (["table_has_no_utr_state", "not_a_pending_to_terminal_utr_transition"].includes(utrSkip)) {
         result = await handlers.statusEmail(table, row, oldRow);
+      } else {
+        result = utrResult;
       }
     }
     return Response.json({ success: true, table, type, result }, { headers: corsHeaders });
