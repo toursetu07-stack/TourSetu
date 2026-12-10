@@ -1478,7 +1478,7 @@ window.goToAgencyDocumentStep2=function(){
     document.getElementById('agency-step-1').style.display='none';document.getElementById('agency-step-2').style.display='block';document.getElementById('status').innerText='';
 };
 window.backToAgencyDocumentStep1=function(){document.getElementById('agency-step-2').style.display='none';document.getElementById('agency-step-1').style.display='block';document.getElementById('status').innerText='';};
-window.handleRegisterRoleChange=function(){const role=document.getElementById('role')?.value||'customer';try{localStorage.setItem('toursetu_google_signup_role',role);}catch(error){console.warn('Unable to persist selected signup role:',error);}if(role==='driver'&&!isLoginMode){window.location.href='driver.html';return;}window.toggleBusinessFields();};
+window.handleRegisterRoleChange=function(){const role=document.getElementById('role')?.value||'customer';try{localStorage.setItem('toursetu_google_signup_role',role);}catch(error){console.warn('Unable to persist selected signup role:',error);}if(role==='driver'&&!isLoginMode){window.location.replace('/driver/');return;}window.toggleBusinessFields();};
 window.toggleBusinessFields=function(){
     const role=document.getElementById('role')?.value;
     const businessFields=document.getElementById('business-fields');
