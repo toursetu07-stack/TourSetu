@@ -72,7 +72,7 @@
 </div></div>
 </main></div></div>
 <section id="auth-card" class="auth-wrap">
-<a class="back-link" href="/signin.html">← Back to TourSetu sign in</a>
+<a class="back-link" href="/signin">← Back to TourSetu sign in</a>
 <div class="auth-card"><div class="eyebrow">TourSetu partner onboarding</div><h1 id="auth-title">Driver registration</h1><p class="muted">Create your independent driver account. Your profile stays hidden from customers until TourSetu verifies your application.</p>
 <div class="driver-grid" id="register-fields">
 <label>Full name<input id="full-name" autocomplete="name" required></label><label>Mobile number<input id="phone" type="tel" autocomplete="tel" required></label>
@@ -82,13 +82,33 @@
 <label>PAN card<input id="pan-doc" type="file" accept=".pdf,image/*" required></label><label>Driving licence – front<input id="lic-front" type="file" accept=".pdf,image/*" required></label>
 <label>Driving licence – back<input id="lic-back" type="file" accept=".pdf,image/*" required></label><label>Police verification<input id="police-doc" type="file" accept=".pdf,image/*" required></label>
 <label class="full">Bank passbook / cancelled cheque<input id="bank-doc" type="file" accept=".pdf,image/*" required></label>
+<div class="full driver-doc-section"><strong>Vehicle Documents &amp; Photos</strong><span class="field-note">Upload clear copies of all required vehicle records and photos. Accepted: JPG, PNG, WEBP or PDF · Maximum 10 MB each.</span></div>
+<label>Vehicle RC (Registration Certificate)<input id="car-rc" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
+<label>Vehicle Insurance<input id="car-insurance" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
+<label>Vehicle Front Photo<input id="car-front-photo" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
+<label>Vehicle Back Photo<input id="car-back-photo" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
+<label class="full">Vehicle Number Plate Photo<input id="car-number-plate-photo" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
 </div>
-<div id="login-fields" class="driver-grid driver-hidden"><label class="full">Email<input id="login-email" type="email" autocomplete="username"></label><label class="full">Password<input id="login-password" type="password" autocomplete="current-password"></label></div>
+<div class="driver-grid" id="register-vehicle-fields"><h3 class="full" style="grid-column:1/-1;margin:14px 0 0">Vehicle details</h3>
+<label>Vehicle type<select id="reg-vehicle-type" required><option value="Hatchback">Hatchback</option><option value="Sedan">Sedan</option><option value="SUV">SUV</option><option value="Tempo Traveller">Tempo Traveller</option><option value="Bus">Bus</option><option value="Other">Other</option></select></label>
+<label>Make / model<input id="reg-vehicle-model" required placeholder="e.g. Maruti Ertiga"></label>
+<label>Registration number<input id="reg-vehicle-reg" required placeholder="UK 00 AB 0000"></label>
+<label>Seating capacity<input id="reg-vehicle-seats" type="number" min="1" max="100" required></label>
+<label>Price per km (₹)<input id="reg-vehicle-rate" type="number" min="0" step=".5" placeholder="e.g. 15"></label>
+<label>Fixed package price (₹, optional)<input id="reg-vehicle-fixed-price" type="number" min="0" step="1" placeholder="e.g. 3000"></label>
+<label>Starting location<input id="reg-starting-location" required placeholder="Uttarakhand city"></label>
+<label>Tour destination<input id="reg-tour-destination" required placeholder="One destination"></label>
+<label>Vehicle permit (if applicable)<input id="reg-vehicle-permit" type="file" accept=".pdf,image/*"></label>
+<label>Fitness certificate (if applicable)<input id="reg-vehicle-fitness" type="file" accept=".pdf,image/*"></label>
+<label>PUC certificate (if applicable)<input id="reg-vehicle-puc" type="file" accept=".pdf,image/*"></label>
+<label>Vehicle photo (optional)<input id="reg-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div>
 <p class="muted">Accepted formats: JPG, PNG, WEBP or PDF. Maximum 10 MB per file. Never share your password or OTP with anyone.</p>
-<div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button><button id="switch-auth" class="btn light" type="button">Already registered? Login</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
+<div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
 </div></section>
 </div>
 <script src="/supabase-config"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0"></script><script src="/toursetu-shared-data.js?v=2026-11-14-shared-master-data-v2"></script>
-<script src="/driver-portal.js?v=97-auth-email-recovery"></script>
+<script src="/driver-legal.js?v=2026-12-10-driver-legal-v1"></script>
+<script src="/driver-portal.js?v=2026-12-10-direct-driver-registration-v1"></script>
 <script src="/driver-destinations-fallback-checkbox.js?v=2026-11-15" defer></script>
 </body></html>

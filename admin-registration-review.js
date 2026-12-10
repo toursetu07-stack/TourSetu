@@ -33,9 +33,9 @@
     const image=/\.(png|jpe?g|webp|gif|heic)(\?|$)/i.test(String(path||url));
     return '<div class="reg-doc">'+(image?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(url)+'" alt="'+esc(label)+' preview"></a>':'<span class="reg-doc-icon">▤</span>')+'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' · View / download</a></div>';
   }
-  async function photo(url,label){
+  async function photo(url,label,bucket='hotel-images'){
     if(!url)return '';
-    const href=await signed('hotel-images',url)||await signed('hotel-media',url)||String(url);
+    const href=(bucket==='driver-vehicle-photos'?await signed(bucket,url):(await signed('hotel-images',url)||await signed('hotel-media',url)))||String(url);
     return '<a class="reg-photo" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(href)+'" alt="'+esc(label)+'"></a>';
   }
   async function buildCard(type,row,profile,extra){
@@ -63,7 +63,7 @@
         detail.push(['Vehicle', [v.vehicle_type,v.make_model].filter(Boolean).join(' · ')],['Registration number',v.registration_number],['Seating capacity',v.seating_capacity],['Starting location',v.starting_location],['Destination',v.tour_destination],['Per-km listed price',money(v.price_per_km)],['Fixed package price',money(v.fixed_package_price)],['Vehicle status',v.status]);
         const paths=[['RC document',v.rc_document_path],['Permit',v.permit_document_path],['Insurance',v.insurance_document_path],['Fitness certificate',v.fitness_document_path],['PUC certificate',v.puc_document_path],['Vehicle photo',v.vehicle_photo_path]];
         docs.push(...await Promise.all(paths.filter(x=>x[1]).map(x=>doc(x[0]==='Vehicle photo'?'driver-vehicle-photos':'driver-verification-documents',x[1],x[0]))));
-        if(v.vehicle_photo_path)photos.push(await photo(v.vehicle_photo_path,'Vehicle photo'));
+        if(v.vehicle_photo_path)photos.push(await photo(v.vehicle_photo_path,'Vehicle photo','driver-vehicle-photos'));
       }
       const paths=[['Government ID',row.id_document_path],['PAN document',row.pan_document_path],['Driving licence front',row.licence_front_path],['Driving licence back',row.licence_back_path],['Police verification',row.police_verification_path],['Bank proof',row.bank_proof_path],['Car RC',row.car_rc_url],['Car Insurance',row.car_insurance_url],['Car Front Photo',row.car_front_photo_url],['Car Back Photo',row.car_back_photo_url],['Car Number Plate Photo',row.car_number_plate_photo_url]];
       docs.push(...await Promise.all(paths.map(([label,path])=>path?doc('driver-verification-documents',path,label):Promise.resolve('<span class="reg-doc-missing">'+esc(label)+': not uploaded</span>'))));

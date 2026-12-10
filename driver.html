@@ -73,7 +73,7 @@
 </div></div>
 </main></div></div>
 <section id="auth-card" class="auth-wrap">
-<a class="back-link" href="signin.html">← Back to TourSetu sign in</a>
+<a class="back-link" href="/signin">← Back to TourSetu sign in</a>
 <div class="auth-card"><div class="eyebrow">TourSetu partner onboarding</div><h1 id="auth-title">Driver registration</h1><p class="muted">Create your independent driver account. Your profile stays hidden from customers until TourSetu verifies your application.</p>
 <div class="driver-grid" id="register-fields">
 <label>Full name<input id="full-name" autocomplete="name" required></label><label>Mobile number<input id="phone" type="tel" autocomplete="tel" required></label>
@@ -90,13 +90,28 @@
 <label>Car Back Photo<input id="car-back-photo" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
 <label class="full">Car Number Plate Photo<input id="car-number-plate-photo" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required></label>
 </div>
-<div id="login-fields" class="driver-grid driver-hidden"><label class="full">Email<input id="login-email" type="email" autocomplete="username"></label><label class="full">Password<input id="login-password" type="password" autocomplete="current-password"></label></div>
+
+<div class="driver-grid" id="register-vehicle-fields">
+<h3 class="full" style="grid-column:1/-1;margin:14px 0 0">Vehicle details</h3>
+<label>Vehicle type<select id="reg-vehicle-type" required><option value="Hatchback">Hatchback</option><option value="Sedan">Sedan</option><option value="SUV">SUV</option><option value="Tempo Traveller">Tempo Traveller</option><option value="Bus">Bus</option><option value="Other">Other</option></select></label>
+<label>Make / model<input id="reg-vehicle-model" required placeholder="e.g. Maruti Ertiga"></label>
+<label>Registration number<input id="reg-vehicle-reg" required placeholder="UK 00 AB 0000"></label>
+<label>Seating capacity<input id="reg-vehicle-seats" type="number" min="1" max="100" required></label>
+<label>Price per km (₹)<input id="reg-vehicle-rate" type="number" min="0" step=".5" placeholder="e.g. 15"></label>
+<label>Fixed package price (₹, optional)<input id="reg-vehicle-fixed-price" type="number" min="0" step="1" placeholder="e.g. 3000"></label>
+<label>Starting location<input id="reg-starting-location" required placeholder="Uttarakhand city"></label>
+<label>Tour destination<input id="reg-tour-destination" required placeholder="One destination"></label>
+<label>Vehicle permit (if applicable)<input id="reg-vehicle-permit" type="file" accept=".pdf,image/*"></label>
+<label>Fitness certificate (if applicable)<input id="reg-vehicle-fitness" type="file" accept=".pdf,image/*"></label>
+<label>PUC certificate (if applicable)<input id="reg-vehicle-puc" type="file" accept=".pdf,image/*"></label>
+<label>Vehicle photo (optional)<input id="reg-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div>
 <p class="muted">Accepted formats: JPG, PNG, WEBP or PDF. Maximum 10 MB per file. Never share your password or OTP with anyone.</p><label id="registration-legal-consent" class="driver-legal-consent"><input id="registration-legal-agree" type="checkbox" required><span>I have read and agree to the <button type="button" class="subtle-link" data-driver-legal="terms">Driver Terms &amp; Conditions</button> and <button type="button" class="subtle-link" data-driver-legal="privacy">Privacy Policy</button>. This agreement is required to create a driver account.</span></label>
-<div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button><button id="switch-auth" class="btn light" type="button">Already registered? Login</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
+<div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
 </div></section>
 </div>
 <script src="/supabase-config"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0"></script><script src="toursetu-shared-data.js?v=2026-11-16-referral-logout-v1"></script>
-<script src="driver-legal.js?v=2026-12-04-driver-terms-v2"></script><script src="driver-portal.js?v=2026-12-05-driver-kyc-onboarding-v3"></script>
+<script src="driver-legal.js?v=2026-12-04-driver-terms-v2"></script><script src="driver-portal.js?v=2026-12-10-direct-driver-registration-v1"></script>
 <script src="/driver-destinations-fallback-radio.js?v=2026-11-15" defer></script>
 <script src="/notification-center.js?v=2026-12-05-push-repair-counts-v1" defer></script>
 </body></html>
