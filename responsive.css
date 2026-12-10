@@ -602,13 +602,13 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"], select 
 #customer-pkg-list[data-view="taxi-listings"] .taxi-listing-book-button:hover {
     background:#f18b2b !important;
 }
-@media (max-width:1050px) {
+@media (max-width:1023px) {
     #app #customer-pkg-list[data-view="taxi-listings"] {
         grid-template-columns:repeat(2,minmax(0,1fr)) !important;
         gap:20px !important;
     }
 }
-@media (max-width:640px) {
+@media (max-width:767px) {
     #app #customer-pkg-list[data-view="taxi-listings"] {
         grid-template-columns:minmax(0,1fr) !important;
         gap:16px !important;
