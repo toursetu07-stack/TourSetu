@@ -35,7 +35,7 @@
   }
   async function photo(url,label,bucket='hotel-images'){
     if(!url)return '';
-    const href=await signed(bucket,url)||String(url);
+    const href=(bucket==='driver-vehicle-photos'?await signed(bucket,url):(await signed('hotel-images',url)||await signed('hotel-media',url)))||String(url);
     return '<a class="reg-photo" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(href)+'" alt="'+esc(label)+'"></a>';
   }
   async function buildCard(type,row,profile,extra){
