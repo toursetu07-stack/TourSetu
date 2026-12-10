@@ -74,9 +74,6 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
       to: [to],
       subject,
       html,
-      // Transactional messages should not rewrite links through tracking redirects.
-      click_tracking: false,
-      open_tracking: false,
     }),
   });
   const result = await response.json().catch(() => ({}));
@@ -165,6 +162,15 @@ async function main() {
     return await profileEmail(row.customer_id);
   }
 
+  async function customerName(userId: unknown): Promise<string> {
+    if (!userId) return "";
+    const { data, error } = await admin.auth.admin.getUserById(String(userId));
+    if (error) console.warn("Customer name lookup failed", error.message);
+    const metadata = data?.user?.user_metadata || {};
+    return String(metadata.full_name || metadata.name || metadata.display_name ||
+      [metadata.first_name, metadata.last_name].filter(Boolean).join(" ") || "");
+  }
+
   function bookingRows(table: string, row: Record<string, unknown>): Array<[string, unknown]> {
     if (table === "agency_package_bookings") {
       const base = Number(row.vendor_base_price ?? row.package_total_amount ?? 0);
@@ -216,7 +222,10 @@ async function main() {
     base.searchParams.set("booking", bookingId);
     const accept = new URL(base); accept.searchParams.set("decision", "accept");
     const deny = new URL(base); deny.searchParams.set("decision", "deny");
-    const rows = bookingRows(table, row);
+    const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
+    const resolvedName = String(row.customer_name || trip.customer_name || await customerName(row.customer_id) || "");
+    const emailRow = { ...row, customer_name: resolvedName || row.customer_email || "Customer" };
+    const rows = bookingRows(table, emailRow);
     const html = layout("New booking request", `A customer has requested a booking with ${esc(recipient.name)}.`,
       detailsTable(rows) +
       `<div style="margin:24px 0 8px;font-size:14px;line-height:1.6">Sign in to your TourSetu partner dashboard to review this request. The decision links only open the dashboard; the booking cannot be changed from this email.</div>
