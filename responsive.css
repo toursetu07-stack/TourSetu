@@ -545,6 +545,79 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"], select 
 }
 
 
+
+/* Independent Taxi listings share the Agency Packages 3-column marketplace rhythm. */
+#app #customer-pkg-list[data-view="taxi-listings"] {
+    display:grid !important;
+    width:100% !important;
+    max-width:none !important;
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    align-items:stretch !important;
+    gap:24px !important;
+}
+#app #customer-pkg-list[data-view="taxi-listings"] > .taxi-listing-card {
+    display:flex !important;
+    flex-direction:column !important;
+    min-width:0 !important;
+    width:100% !important;
+    height:100% !important;
+    overflow:hidden !important;
+    border:1px solid #e7edf0 !important;
+    border-radius:16px !important;
+    box-shadow:0 8px 24px rgba(20,45,60,.07) !important;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-media {
+    height:190px;
+    min-height:190px;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-media img {
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-media span {
+    font-size:54px;
+    filter:drop-shadow(0 8px 10px rgba(32,76,69,.15));
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-card .marketplace-card-content {
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    min-width:0;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-tags {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-price {
+    color:#ff9f43;
+    font-variant-numeric:tabular-nums;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-route > div {
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-listing-book-button:hover {
+    background:#f18b2b !important;
+}
+@media (max-width:1050px) {
+    #app #customer-pkg-list[data-view="taxi-listings"] {
+        grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+        gap:20px !important;
+    }
+}
+@media (max-width:640px) {
+    #app #customer-pkg-list[data-view="taxi-listings"] {
+        grid-template-columns:minmax(0,1fr) !important;
+        gap:16px !important;
+    }
+    #customer-pkg-list[data-view="taxi-listings"] .taxi-listing-card .marketplace-card-content {
+        padding:18px !important;
+    }
+}
+
 /* Customer marketplace: consistent image-led cards across Packages, Hotels and Taxis. */
 #customer-pkg-list {
     display: grid;
