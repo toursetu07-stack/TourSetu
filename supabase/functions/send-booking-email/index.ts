@@ -379,6 +379,89 @@ async function main() {
     return String(row.package_title || cleanSelected || row.package_id || "Agency package");
   }
 
+  async function utrDecisionEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
+    // UTR decisions live on each workflow's source booking row. public.bookings
+    // is a legacy summary row and has no UTR state of its own.
+    const stateField = table === "agency_package_bookings" ? "payment_status" :
+      table === "hotel_bookings" ? "manual_upi_status" :
+      table === "driver_service_requests" ? "utr_status" : "";
+    if (!stateField) return { skipped: "table_has_no_utr_state" };
+    const previous = normalizeStatus(oldRow[stateField]);
+    const current = normalizeStatus(row[stateField]);
+    const pending = ["pending_verification", "utr_submitted", "submitted"];
+    const confirmed = ["confirmed", "verified", "approved", "paid"];
+    const rejected = ["rejected", "declined"];
+    if (!pending.includes(previous) || (!confirmed.includes(current) && !rejected.includes(current))) {
+      return { skipped: "not_a_pending_to_terminal_utr_transition", previous, current };
+    }
+
+    const isConfirmed = confirmed.includes(current);
+    const to = await customerEmail(table, row);
+    if (!to) {
+      console.warn("UTR decision email skipped: customer email missing", { table, id: row.id });
+      return { skipped: "customer_email_missing", previous, current };
+    }
+
+    const serviceType = bookingServiceType(table, row);
+    const summary = await bookingSummary(table, row);
+    const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
+    const dates = table === "hotel_bookings"
+      ? [row.check_in_date, row.check_out_date].filter(Boolean).join(" – ")
+      : String(row.travel_date || trip.travel_date || trip.date || "See your TourSetu dashboard");
+    const amount = table === "agency_package_bookings"
+      ? row.platform_token_amount
+      : row.platform_commission_amount;
+    const utrNumber = row.utr_number;
+    const note = table === "agency_package_bookings"
+      ? row.verification_note
+      : row.utr_verification_note;
+    const badge = isConfirmed
+      ? '<span style="display:inline-block;padding:8px 12px;border-radius:999px;background:#e5f4ed;color:#176b52;font-size:12px;font-weight:bold;letter-spacing:.2px">Payment Verified · Booking Confirmed</span>'
+      : '<span style="display:inline-block;padding:8px 12px;border-radius:999px;background:#fff0e8;color:#a44720;font-size:12px;font-weight:bold;letter-spacing:.2px">UTR Rejected · Action Required</span>';
+    const copy = isConfirmed
+      ? "Your 12-digit UTR payment has been verified. Your booking is now confirmed and vendor contact details are unlocked in your dashboard."
+      : "We could not verify the 12-digit UTR submitted for your booking. Please review the details and submit a valid UTR on your dashboard to confirm your booking.";
+    const details = detailsTable([
+      ["Booking ID", row.id],
+      ["Service Type", serviceType],
+      ["Package / Stay / Trip", summary],
+      ["Travel / Stay Dates", dates],
+      ["UTR Number", utrNumber],
+      ["Amount", money(amount)],
+    ]);
+    const reason = !isConfirmed && String(note || "").trim()
+      ? '<div style="margin-top:18px;padding:14px 16px;border-left:4px solid #d97745;background:#fff7f2;border-radius:6px"><strong style="font-size:13px">Admin rejection reason</strong><p style="margin:6px 0 0;font-size:14px;line-height:1.6">' + esc(note) + '</p></div>'
+      : "";
+    const cta = actionButton(
+      isConfirmed ? "View Confirmed Booking" : "Resubmit UTR Now",
+      new URL("/signin", APP_URL).toString(),
+      isConfirmed ? "#176b52" : "#a44720",
+    );
+    const html = layout(
+      isConfirmed ? "Your payment is verified" : "Your payment needs attention",
+      isConfirmed ? "Your TourSetu booking is confirmed." : "Please review your UTR submission to continue your booking.",
+      '<div style="margin-bottom:18px">' + badge + '</div>' +
+      '<p style="margin:0 0 20px;font-size:15px;line-height:1.75;color:#344d46">' + copy + '</p>' +
+      details + reason +
+      '<div style="margin-top:24px">' + cta + '</div>',
+    );
+    const subject = isConfirmed
+      ? `Booking Confirmed: Payment verified for TourSetu #${row.id}`
+      : `Action Required: Payment UTR rejected for TourSetu #${row.id}`;
+    const fingerprintInput = [table, row.id, current, String(utrNumber || ""), String(row.utr_verified_at || row.verified_at || row.updated_at || "")].join("|");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprintInput));
+    const fingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const result = await sendEmail(to, subject, html, `utr-decision-${table}-${row.id}-${current}-${fingerprint}`);
+    return {
+      email_id: result?.id || null,
+      recipient: to,
+      service_type: serviceType,
+      decision: isConfirmed ? "confirmed" : "rejected",
+      previous_status: previous,
+      current_status: current,
+    };
+  }
+
   async function statusEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
     // agency_package_bookings has no status field in the live schema; the linked legacy booking
     // emits its status event through public.bookings instead.
@@ -432,7 +515,7 @@ async function main() {
     return { email_id: result?.id || null, recipient: to, service_type: serviceType, status: displayStatus, previous_status: previous, current_status: current };
   }
 
-  return { bookingRequestEmail, statusEmail };
+  return { bookingRequestEmail, statusEmail, utrDecisionEmail };
 }
 
 Deno.serve(async (req: Request) => {
@@ -455,7 +538,17 @@ Deno.serve(async (req: Request) => {
     const handlers = await main();
     let result: unknown;
     if (type === "INSERT") result = await handlers.bookingRequestEmail(table, row);
-    else result = await handlers.statusEmail(table, row, oldRow);
+    else {
+      const utrResult = await handlers.utrDecisionEmail(table, row, oldRow);
+      const utrSkip = utrResult && typeof utrResult === "object" && "skipped" in utrResult
+        ? String((utrResult as { skipped: unknown }).skipped)
+        : "";
+      if (["table_has_no_utr_state", "not_a_pending_to_terminal_utr_transition"].includes(utrSkip)) {
+        result = await handlers.statusEmail(table, row, oldRow);
+      } else {
+        result = utrResult;
+      }
+    }
     return Response.json({ success: true, table, type, result }, { headers: corsHeaders });
   } catch (error) {
     console.error("send-booking-email failed", error);
