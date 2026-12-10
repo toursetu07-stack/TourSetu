@@ -339,7 +339,7 @@ async function main() {
       const kind = String(row.booking_type || "").toLowerCase();
       if (row.hotel_id || kind.includes("hotel") || row.room_type) return "Hotel";
       const selected = String(row.selected_vehicles || "");
-      if (/vehicle_id\\s*:/i.test(selected)) return "Agency Fleet";
+      if (/vehicle_id\s*:/i.test(selected)) return "Agency Fleet";
       return "Tour Agency";
     }
     return "Tour Agency";
@@ -357,7 +357,7 @@ async function main() {
 
     const packageId = Number(row.package_id);
     const selected = String(row.selected_vehicles || "");
-    const matches = [...selected.matchAll(/(\\d+)\\s*x\\s*vehicle_id\\s*:\\s*([A-Za-z0-9_-]+)/gi)];
+    const matches = [...selected.matchAll(/(\d+)\s*x\s*vehicle_id\s*:\s*([A-Za-z0-9_-]+)/gi)];
     if (matches.length && Number.isSafeInteger(packageId) && packageId > 0) {
       const { data: pkg, error } = await admin.from("packages").select("title,vehicles")
         .eq("id", packageId).maybeSingle();
@@ -373,8 +373,8 @@ async function main() {
     }
 
     const cleanSelected = selected
-      .replace(/(\\d+)\\s*x\\s*vehicle_id\\s*:\\s*[A-Za-z0-9_-]+/gi, "$1× Vehicle")
-      .replace(/vehicle_id\\s*:\\s*[A-Za-z0-9_-]+/gi, "Vehicle")
+      .replace(/(\d+)\s*x\s*vehicle_id\s*:\s*[A-Za-z0-9_-]+/gi, "$1× Vehicle")
+      .replace(/vehicle_id\s*:\s*[A-Za-z0-9_-]+/gi, "Vehicle")
       .trim();
     return String(row.package_title || cleanSelected || row.package_id || "Agency package");
   }
