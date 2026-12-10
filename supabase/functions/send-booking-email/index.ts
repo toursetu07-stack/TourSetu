@@ -117,7 +117,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 function authorized(req: Request): boolean {
   const authorization = req.headers.get("authorization") || "";
-  const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() || "";
+  const bearer = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
   const candidates = [
     bearer,
     req.headers.get("apikey") || "",
