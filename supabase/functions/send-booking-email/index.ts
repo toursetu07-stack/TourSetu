@@ -5,7 +5,7 @@ const FROM = "TourSetu <noreply@toursetu.in>";
 const REPLY_TO = "toursetu07@gmail.com";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://toursetu.in",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-supabase-webhook-source, x-supabase-webhook-secret, x-webhook-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -86,28 +86,55 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
 
 function acceptedWebhookKeys(): string[] {
   const keys = new Set<string>();
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) keys.add(legacy);
+  const add = (value: unknown) => {
+    if (typeof value === "string" && value.trim()) keys.add(value.trim());
+  };
+
+  // Only private credentials belong here. Never trust the publishable/anon key:
+  // it is public and cannot authenticate a database webhook.
+  add(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  add(Deno.env.get("BOOKING_EMAIL_WEBHOOK_SECRET"));
   try {
     const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
     for (const item of Object.values(parsed)) {
-      if (typeof item === "string") keys.add(item);
-      else if (item && typeof item === "object" && "value" in item && typeof (item as {value: unknown}).value === "string") {
-        keys.add((item as {value: string}).value);
+      if (typeof item === "string") add(item);
+      else if (item && typeof item === "object" && "value" in item) {
+        add((item as { value: unknown }).value);
       }
     }
-  } catch { /* SUPABASE_SECRET_KEYS is optional on legacy projects. */ }
-  const custom = Deno.env.get("BOOKING_EMAIL_WEBHOOK_SECRET");
-  if (custom) keys.add(custom);
-  return [...keys].filter(Boolean);
+  } catch {
+    // SUPABASE_SECRET_KEYS is optional on legacy projects.
+  }
+  return [...keys];
 }
 
-function authorized(req: Request) {
-  const auth = req.headers.get("authorization") || "";
-  const bearer = auth.match(/^Bearer\s+(.+)$/i)?.[1] || "";
-  const apiKey = req.headers.get("apikey") || "";
-  const candidates = acceptedWebhookKeys();
-  return candidates.some((key) => key === bearer || key === apiKey);
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+function authorized(req: Request): boolean {
+  const authorization = req.headers.get("authorization") || "";
+  const bearer = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
+  const candidates = [
+    bearer,
+    req.headers.get("apikey") || "",
+    req.headers.get("x-supabase-webhook-secret") || "",
+    req.headers.get("x-webhook-secret") || "",
+  ].filter(Boolean);
+  const expected = acceptedWebhookKeys();
+  if (!expected.length) {
+    console.error("Webhook auth is not configured: no private webhook credential is available");
+    return false;
+  }
+
+  // x-supabase-webhook-source is useful for diagnostics, but is deliberately
+  // not accepted as authentication because clients can forge it.
+  return candidates.some((candidate) =>
+    expected.some((key) => constantTimeEqual(candidate, key))
+  );
 }
 
 async function main() {
