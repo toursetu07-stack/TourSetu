@@ -388,7 +388,11 @@ async function main() {
       '<div style="margin-top:24px">' + actionButton("View Booking on TourSetu", dashboardUrl, accepted ? "#176b52" : "#53645f") +
       '<p style="font-size:13px;line-height:1.6;color:#64746f;margin-top:18px">Visit <a href="https://toursetu.in" style="color:#17614f">https://toursetu.in</a> to view your booking details.</p>'
     );
-    const eventVersion = String(row.updated_at || row.driver_response_at || row.approved_at || row.denied_at || row.cancelled_at || (previous + "-to-" + current));
+    const explicitVersion = row.updated_at || row.driver_response_at || row.approved_at || row.denied_at || row.cancelled_at;
+    const transitionMaterial = JSON.stringify({ previous, current, record: row, old_record: oldRow });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(transitionMaterial));
+    const fingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const eventVersion = String(explicitVersion || fingerprint);
     const idempotencyKey = "booking-status-" + table + "-" + row.id + "-" + eventVersion;
     const result = await sendEmail(to, accepted ? "TourSetu booking accepted #" + row.id : "TourSetu booking denied #" + row.id, html, idempotencyKey);
     return { email_id: result?.id || null, recipient: to, service_type: serviceType, status: displayStatus, previous_status: previous, current_status: current };
