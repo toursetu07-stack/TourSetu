@@ -96,8 +96,8 @@
 <label>Seating capacity<input id="reg-vehicle-seats" type="number" min="1" max="100" required></label>
 <label>Price per km (₹)<input id="reg-vehicle-rate" type="number" min="0" step=".5" placeholder="e.g. 15"></label>
 <label>Fixed package price (₹, optional)<input id="reg-vehicle-fixed-price" type="number" min="0" step="1" placeholder="e.g. 3000"></label>
-<label>Starting location<input id="reg-starting-location" required placeholder="Uttarakhand city"></label>
-<label>Tour destination<input id="reg-tour-destination" required placeholder="One destination"></label>
+<label>Starting location<select id="reg-starting-location" required><option value="">Select starting city</option></select></label>
+<label>Tour destination<select id="reg-tour-destination" required><option value="">Select tour destination</option></select></label>
 <label>Vehicle permit (if applicable)<input id="reg-vehicle-permit" type="file" accept=".pdf,image/*"></label>
 <label>Fitness certificate (if applicable)<input id="reg-vehicle-fitness" type="file" accept=".pdf,image/*"></label>
 <label>PUC certificate (if applicable)<input id="reg-vehicle-puc" type="file" accept=".pdf,image/*"></label>
@@ -109,6 +109,6 @@
 </div>
 <script src="/supabase-config"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0"></script><script src="/toursetu-shared-data.js?v=2026-11-14-shared-master-data-v2"></script>
 <script src="/driver-legal.js?v=2026-12-10-driver-legal-v1"></script>
-<script src="/driver-portal.js?v=2026-12-10-direct-driver-registration-v1"></script>
+<script src="/driver-portal.js?v=2026-12-10-driver-shared-location-options-v1"></script>
 <script src="/driver-destinations-fallback-checkbox.js?v=2026-11-15" defer></script>
 </body></html>
