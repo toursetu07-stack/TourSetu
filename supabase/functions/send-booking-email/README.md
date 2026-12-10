@@ -8,7 +8,7 @@ Supabase Database Webhook receiver for transactional booking email.
 - From: `TourSetu <noreply@toursetu.in>`
 - Uses the existing `RESEND_API_KEY` Supabase secret.
 - Deploy with JWT verification disabled because Database Webhooks use the project's secret API key. The handler validates the `apikey` or Bearer credential against Supabase's configured server secret keys / service-role key. Never expose these keys in browser code.
-- Resend click/open tracking is explicitly disabled on each send; links remain direct TourSetu URLs.
+- All email links are direct TourSetu URLs. Resend click/open tracking is a domain-level setting (not a per-email `/emails` request option); keep both toggles OFF for `toursetu.in` in Resend → Domains → toursetu.in → Configuration to prevent tracking redirects/pixels.
 
 ## Database Webhooks to create
 
