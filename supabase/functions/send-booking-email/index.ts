@@ -125,6 +125,53 @@ async function main() {
     return String(data?.email || "");
   }
 
+  async function driverRecipient(userId: unknown): Promise<{email: string; name: string}> {
+    if (!userId) return { email: "", name: "Taxi Partner" };
+    const id = String(userId);
+    const { data: driver, error } = await admin.from("driver_profiles")
+      .select("user_id,email,full_name,status").eq("user_id", id).maybeSingle();
+    if (error) console.warn("Driver profile lookup failed", error.message);
+    let email = String(driver?.email || "");
+    if (!email) {
+      const { data, error: authError } = await admin.auth.admin.getUserById(id);
+      if (authError) console.warn("Driver auth email lookup failed", authError.message);
+      email = String(data?.user?.email || "");
+    }
+    return { email, name: String(driver?.full_name || "Taxi Partner") };
+  }
+
+  async function driverRecipients(row: Record<string, unknown>): Promise<Array<{email: string; name: string}>> {
+    if (row.driver_id) {
+      const recipient = await driverRecipient(row.driver_id);
+      return recipient.email ? [recipient] : [];
+    }
+    // driver_profiles has a single lifecycle field: only approved drivers are eligible
+    // for open/broadcast requests. Resolve a missing profile email from auth.users.
+    const { data: drivers, error } = await admin.from("driver_profiles")
+      .select("user_id,email,full_name,status").eq("status", "approved");
+    if (error) {
+      console.error("Approved driver lookup failed", error.message);
+      throw new Error("Could not load approved taxi partners");
+    }
+    const resolved = await Promise.all((drivers || []).map(async (driver) => {
+      const recipient = await driverRecipient(driver.user_id);
+      return recipient;
+    }));
+    const unique = new Map<string, {email: string; name: string}>();
+    for (const recipient of resolved) {
+      const email = recipient.email.trim().toLowerCase();
+      if (email) unique.set(email, { ...recipient, email });
+    }
+    return [...unique.values()];
+  }
+
+  function isTaxiBooking(row: Record<string, unknown>): boolean {
+    const kind = String(row.booking_type || "").toLowerCase();
+    return kind.includes("taxi") || kind.includes("driver") ||
+      row.pickup_km_rate != null || row.pickup_distance_km != null ||
+      row.pickup_distance_origin != null || row.pickup_distance_destination != null;
+  }
+
   async function recipientFor(table: string, row: Record<string, unknown>): Promise<{email: string; name: string}> {
     if (table === "agency_package_bookings") {
       const email = await profileEmail(row.agency_id);
@@ -134,6 +181,7 @@ async function main() {
       return { email, name: String(agency?.business_name || "Travel Agency") };
     }
     if (table === "bookings") {
+      if (isTaxiBooking(row)) return { email: "", name: "Taxi Partner" };
       const email = String(row.agency_email || await profileEmail(row.agency_id));
       return { email, name: "Travel Agency" };
     }
@@ -148,10 +196,7 @@ async function main() {
       return { email: await profileEmail(hotel?.owner_id), name: String(hotel?.hotel_name || row.hotel_name || "Hotel Partner") };
     }
     if (table === "driver_service_requests") {
-      const { data: driver, error } = await admin.from("driver_profiles")
-        .select("email,full_name").eq("user_id", String(row.driver_id || "")).maybeSingle();
-      if (error) console.warn("Driver email lookup failed", error.message);
-      return { email: String(driver?.email || await profileEmail(row.driver_id)), name: String(driver?.full_name || "Taxi Partner") };
+      return await driverRecipient(row.driver_id);
     }
     return { email: "", name: "Partner" };
   }
@@ -195,12 +240,24 @@ async function main() {
     if (table === "driver_service_requests") {
       const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
       return [
-        ["Booking ID", row.id], ["Customer", row.customer_name || row.customer_id],
+        ["Booking ID", row.id], ["Customer", row.customer_name || trip.customer_name || row.customer_id],
         ["Route", [trip.starting_location, trip.tour_destination].filter(Boolean).join(" → ") || "Taxi trip"],
-        ["Travel Date", trip.travel_date || trip.date], ["Guests", trip.passengers || trip.guest_count],
+        ["Travel Date", trip.travel_date || trip.date], ["Pickup Time", trip.pickup_time],
+        ["Passengers", trip.passengers || trip.guest_count], ["Vehicle", trip.vehicle_model],
         ["Driver Base Fare", money(row.driver_base_amount)],
         ["TourSetu Commission", money(row.platform_commission_amount)],
         ["Customer Total", money(row.customer_total_amount)],
+      ];
+    }
+    if (table === "bookings" && isTaxiBooking(row)) {
+      return [
+        ["Booking ID", row.id], ["Customer", row.customer_name || row.customer_id],
+        ["Route", [row.pickup_distance_origin, row.pickup_distance_destination].filter(Boolean).join(" → ") || row.selected_vehicles || "Taxi trip"],
+        ["Travel Date", row.travel_date], ["Vehicle", row.selected_vehicles],
+        ["Distance", row.pickup_distance_km == null ? "—" : String(row.pickup_distance_km) + " km"],
+        ["Driver Base Fare", money(row.platform_commission_base_amount ?? row.total_price)],
+        ["TourSetu Commission", money(row.platform_commission_amount)],
+        ["Customer Total", money(row.customer_paid_amount ?? row.total_amount ?? row.total_price)],
       ];
     }
     return [
@@ -212,10 +269,12 @@ async function main() {
   }
 
   async function bookingRequestEmail(table: string, row: Record<string, unknown>) {
-    const recipient = await recipientFor(table, row);
-    if (!recipient.email) {
-      console.warn("Booking request email skipped: vendor email missing", { table, id: row.id });
-      return { skipped: "vendor_email_missing" };
+    const taxiRequest = table === "driver_service_requests" || (table === "bookings" && isTaxiBooking(row));
+    const recipients = taxiRequest ? await driverRecipients(row) : [await recipientFor(table, row)];
+    const validRecipients = recipients.filter((recipient) => recipient.email);
+    if (!validRecipients.length) {
+      console.warn("Booking request email skipped: vendor email missing", { table, id: row.id, taxiRequest });
+      return { skipped: "vendor_email_missing", recipient_count: 0 };
     }
     const bookingId = String(row.id ?? "");
     const base = new URL("/dashboard", APP_URL);
@@ -224,13 +283,16 @@ async function main() {
     const resolvedName = String(row.customer_name || trip.customer_name || await customerName(row.customer_id) || "");
     const emailRow = { ...row, customer_name: resolvedName || row.customer_email || "Customer" };
     const rows = bookingRows(table, emailRow);
-    const html = layout("New booking request", `A customer has requested a booking with ${esc(recipient.name)}.`,
-      detailsTable(rows) +
-      `<div style="margin:24px 0 8px;font-size:14px;line-height:1.6">Sign in to your TourSetu partner dashboard to review this request. The decision links only open the dashboard; the booking cannot be changed from this email.</div>
-      <div>${actionButton("Accept Booking", base.toString(), "#176b52")}${actionButton("Deny Booking", base.toString(), "#a33b3b")}</div>
-      <p style="font-size:12px;color:#71817c;margin-top:18px">You must authenticate in TourSetu before any booking status change is permitted.</p>`);
-    const result = await sendEmail(recipient.email, `New TourSetu booking request #${bookingId}`, html, `booking-request-${table}-${bookingId}`);
-    return { email_id: result?.id || null, recipient: recipient.email };
+    const results = await Promise.all(validRecipients.map(async (recipient) => {
+      const html = layout("New booking request", `A customer has requested a booking with ${esc(recipient.name)}.`,
+        detailsTable(rows) +
+        `<div style="margin:24px 0 8px;font-size:14px;line-height:1.6">Sign in to your TourSetu partner dashboard to review this request. The decision links only open the dashboard; the booking cannot be changed from this email.</div>
+        <div>${actionButton("Accept Booking", base.toString(), "#176b52")}${actionButton("Deny Booking", base.toString(), "#a33b3b")}</div>
+        <p style="font-size:12px;color:#71817c;margin-top:18px">You must authenticate in TourSetu before any booking status change is permitted.</p>`);
+      const result = await sendEmail(recipient.email, `New TourSetu booking request #${bookingId}`, html, `booking-request-${table}-${bookingId}-${recipient.email.toLowerCase()}`);
+      return { email_id: result?.id || null, recipient: recipient.email };
+    }));
+    return { recipient_count: results.length, recipients: results };
   }
 
   async function statusEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
@@ -244,11 +306,14 @@ async function main() {
       return { skipped: "customer_email_missing" };
     }
     const accepted = isAccepted(current);
-    const item = text(row.package_title || row.hotel_name || row.room_type || "your trip");
+    const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
+    const item = text(row.package_title || row.hotel_name || row.room_type ||
+      [row.pickup_distance_origin || trip.starting_location, row.pickup_distance_destination || trip.tour_destination].filter(Boolean).join(" → ") ||
+      row.selected_vehicles || "your trip");
     const html = layout(
       accepted ? "Your booking is confirmed" : "Booking request update",
       accepted ? "Good news — your service provider accepted your request." : "Your service provider was unable to accept this request.",
-      detailsTable([["Booking ID", row.id], ["Booking", item], ["Travel Date", row.travel_date || row.check_in_date || "See your dashboard"], ["Status", accepted ? "Accepted / Confirmed" : "Rejected / Denied"]]) +
+      detailsTable([["Booking ID", row.id], ["Booking", item], ["Travel Date", row.travel_date || trip.travel_date || row.check_in_date || "See your dashboard"], ["Status", accepted ? "Accepted / Confirmed" : "Rejected / Denied"]]) +
       `<div style="margin-top:24px">${actionButton("View My Booking", new URL("/dashboard?booking=" + encodeURIComponent(String(row.id)), APP_URL).toString(), "#176b52")}</div>`
     );
     const result = await sendEmail(to, accepted ? `TourSetu booking confirmed #${row.id}` : `TourSetu booking update #${row.id}`, html, `booking-status-${table}-${row.id}-${current}`);
