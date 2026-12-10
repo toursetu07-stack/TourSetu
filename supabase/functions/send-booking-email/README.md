@@ -27,4 +27,4 @@ Each webhook sends the standard Supabase Database Webhook JSON payload (type, ta
 
 ## Security behavior
 
-Accept/Deny buttons are navigation links only: they open `https://toursetu.in/dashboard?booking=<id>&decision=accept|deny`. The function does not update booking records. Existing authenticated dashboard authorization must gate any status mutation; unauthenticated users must sign in first. Keep the dashboard's existing vendor ownership and RLS checks in place.
+Accept/Deny buttons are navigation links only: both open exactly `https://toursetu.in/dashboard?booking=<id>` so the signed-in partner can review the request and choose an action in the dashboard. The function does not update booking records. Existing authenticated dashboard authorization must gate any status mutation; unauthenticated users must sign in first. Keep the dashboard's existing vendor ownership and RLS checks in place.
