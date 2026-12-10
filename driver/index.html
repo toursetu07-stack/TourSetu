@@ -83,7 +83,7 @@
 <label>Driving licence – back<input id="lic-back" type="file" accept=".pdf,image/*" required></label><label>Police verification<input id="police-doc" type="file" accept=".pdf,image/*" required></label>
 <label class="full">Bank passbook / cancelled cheque<input id="bank-doc" type="file" accept=".pdf,image/*" required></label>
 </div>
-<h3 class="full" style="grid-column:1/-1;margin:14px 0 0">Vehicle details</h3>
+<div class="driver-grid" id="register-vehicle-fields"><h3 class="full" style="grid-column:1/-1;margin:14px 0 0">Vehicle details</h3>
 <label>Vehicle type<select id="reg-vehicle-type" required><option value="Hatchback">Hatchback</option><option value="Sedan">Sedan</option><option value="SUV">SUV</option><option value="Tempo Traveller">Tempo Traveller</option><option value="Bus">Bus</option><option value="Other">Other</option></select></label>
 <label>Make / model<input id="reg-vehicle-model" required placeholder="e.g. Maruti Ertiga"></label>
 <label>Registration number<input id="reg-vehicle-reg" required placeholder="UK 00 AB 0000"></label>
@@ -96,6 +96,7 @@
 <label>Fitness certificate (if applicable)<input id="reg-vehicle-fitness" type="file" accept=".pdf,image/*"></label>
 <label>PUC certificate (if applicable)<input id="reg-vehicle-puc" type="file" accept=".pdf,image/*"></label>
 <label>Vehicle photo (optional)<input id="reg-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div>
 <p class="muted">Accepted formats: JPG, PNG, WEBP or PDF. Maximum 10 MB per file. Never share your password or OTP with anyone.</p>
 <div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
 </div></section>
