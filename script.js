@@ -15670,70 +15670,186 @@ window.renderAgencyHotelBookingRequests = async function () {
    INDEPENDENT TAXI MARKETPLACE — public safe view + driver/customer sync
    ========================================================================= */
 window.loadCustomerTaxiListings = async function(cityFilter='', destinationFilter='', stateFilter='') {
-    const container=document.getElementById('customer-pkg-list');
-    if(!container)return;
-    container.dataset.view='taxi-listings';
-    renderCustomerPackageMessage(container,'Loading independent taxis…','Fetching currently published driver vehicles.');
-    try{
-        let query=getClient().from('active_driver_vehicles')
+    const container = document.getElementById('customer-pkg-list');
+    if (!container) return;
+    container.dataset.view = 'taxi-listings';
+    renderCustomerPackageMessage(container, 'Loading independent taxis…', 'Fetching currently published driver vehicles.');
+
+    try {
+        const { data, error } = await getClient()
+            .from('active_driver_vehicles')
             .select('id,driver_id,vehicle_type,make_model,registration_number,seating_capacity,price_per_km,fixed_package_price,vehicle_photo_path,driver_name,created_at,status,starting_location,tour_destination')
-            .order('created_at',{ascending:false});
-        const {data,error}=await query;
-        if(error)throw error;
-        let rows=Array.isArray(data)?data:[];
-        const city=String(cityFilter||'').trim();
-        const state=String(stateFilter||'').trim() || getCityState(city);
-        const destination=String(destinationFilter||'').trim();
-        if(destination)rows=rows.filter(v=>{
-            const saved=Array.isArray(v.tour_destination)?v.tour_destination:[v.tour_destination].filter(Boolean);
-            return saved.some(item=>normalizeMatchCity(item)===normalizeMatchCity(destination));
+            .order('created_at', { ascending: false });
+        if (error) throw error;
+
+        let rows = Array.isArray(data) ? data : [];
+        const city = String(cityFilter || '').trim();
+        const state = String(stateFilter || '').trim() || getCityState(city);
+        const destination = String(destinationFilter || '').trim();
+
+        if (destination) rows = rows.filter(vehicle => {
+            const destinations = Array.isArray(vehicle.tour_destination)
+                ? vehicle.tour_destination
+                : [vehicle.tour_destination].filter(Boolean);
+            return destinations.some(item => normalizeMatchCity(item) === normalizeMatchCity(destination));
         });
-        let usedNearbyFallback=false;
-        if(city){
-            const exact=rows.filter(v=>normalizeMatchCity(v.starting_location||'')===normalizeMatchCity(city) && (!state || getCityState(v.starting_location||'')===state));
-            if(exact.length){
-                rows=exact;
+
+        let usedNearbyFallback = false;
+        if (city) {
+            const exact = rows.filter(vehicle =>
+                normalizeMatchCity(vehicle.starting_location || '') === normalizeMatchCity(city) &&
+                (!state || getCityState(vehicle.starting_location || '') === state)
+            );
+            if (exact.length) {
+                rows = exact;
             } else {
-                rows=rows.filter(v=>state && getCityState(v.starting_location||'')===state)
-                    .map(v=>({...v,_nearbyScore:getCityProximityScore(state,city,v.starting_location||'')}))
-                    .filter(v=>Number.isFinite(v._nearbyScore))
-                    .sort((a,b)=>a._nearbyScore-b._nearbyScore);
-                usedNearbyFallback=rows.length>0;
+                rows = rows
+                    .filter(vehicle => state && getCityState(vehicle.starting_location || '') === state)
+                    .map(vehicle => ({
+                        ...vehicle,
+                        _nearbyScore: getCityProximityScore(state, city, vehicle.starting_location || '')
+                    }))
+                    .filter(vehicle => Number.isFinite(vehicle._nearbyScore))
+                    .sort((a, b) => a._nearbyScore - b._nearbyScore);
+                usedNearbyFallback = rows.length > 0;
             }
-        } else if(state) {
-            rows=rows.filter(v=>getCityState(v.starting_location||'')===state);
+        } else if (state) {
+            rows = rows.filter(vehicle => getCityState(vehicle.starting_location || '') === state);
         }
+
         container.replaceChildren();
-        if(!rows.length){
-            renderCustomerPackageMessage(container,'No independent taxis found',city?'No taxi is listed from '+city+(destination?' for '+destination:'')+' or nearby cities.':'No saved independent taxi vehicles are available right now.');
+        if (!rows.length) {
+            renderCustomerPackageMessage(
+                container,
+                'No independent taxis found',
+                city
+                    ? 'No taxi is listed from ' + city + (destination ? ' for ' + destination : '') + ' or nearby cities.'
+                    : 'No saved independent taxi vehicles are available right now.'
+            );
             return;
         }
-        if(usedNearbyFallback)renderNearbyFallbackNotice(container,city);
-        rows.forEach(v=>{
-            const card=document.createElement('article');
-            card.className='card result-card toursetu-package-card';
-            card.style.cssText='background:white;overflow:hidden;border:1px solid #eee;border-radius:15px;box-shadow:0 4px 15px rgba(0,0,0,.05);';
-            const media=document.createElement('div');
-            media.style.cssText='height:190px;background:#f4f7f6;display:flex;align-items:center;justify-content:center;overflow:hidden;';
-            if(v.vehicle_photo_path){
-                const {data:photo}=getClient().storage.from('driver-vehicle-photos').getPublicUrl(v.vehicle_photo_path);
-                if(photo?.publicUrl){const img=document.createElement('img');img.src=photo.publicUrl;img.alt=(v.vehicle_type||'Taxi')+' vehicle';img.loading='lazy';img.style.cssText='width:100%;height:100%;object-fit:cover;';media.appendChild(img);}
+        if (usedNearbyFallback) renderNearbyFallbackNotice(container, city);
+
+        const makePill = (label, value) => {
+            const pill = document.createElement('span');
+            pill.textContent = label + ': ' + value;
+            pill.style.cssText = 'display:inline-flex;align-items:center;max-width:100%;padding:6px 9px;border:1px solid #e7edf0;border-radius:999px;background:#f8fafc;color:#475569;font-size:11px;font-weight:750;line-height:1.25;overflow-wrap:anywhere;';
+            return pill;
+        };
+
+        rows.forEach(vehicle => {
+            const card = document.createElement('article');
+            card.className = 'card result-card toursetu-package-card taxi-listing-card';
+            card.style.cssText = 'background:#fff;overflow:hidden;border:1px solid #e7edf0;border-radius:16px;box-shadow:0 8px 24px rgba(20,45,60,.07);';
+
+            const media = document.createElement('div');
+            media.className = 'marketplace-card-media marketplace-package-media taxi-listing-media';
+            media.setAttribute('aria-hidden', 'true');
+            if (vehicle.vehicle_photo_path) {
+                const { data: photo } = getClient().storage.from('driver-vehicle-photos').getPublicUrl(vehicle.vehicle_photo_path);
+                if (photo?.publicUrl) {
+                    const img = document.createElement('img');
+                    img.src = photo.publicUrl;
+                    img.alt = (vehicle.vehicle_type || 'Taxi') + ' vehicle';
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    img.addEventListener('error', () => {
+                        img.remove();
+                        const fallback = document.createElement('span');
+                        fallback.textContent = '🚕';
+                        fallback.setAttribute('aria-hidden', 'true');
+                        media.appendChild(fallback);
+                    }, { once: true });
+                    media.appendChild(img);
+                }
             }
-            if(!media.childElementCount){const fallback=document.createElement('div');fallback.textContent='🚕';fallback.style.fontSize='64px';media.appendChild(fallback);}
-            const body=document.createElement('div');body.style.cssText='padding:22px;';
-            const title=document.createElement('h3');title.textContent=(v.vehicle_type||'Taxi')+' · '+(v.make_model||'Vehicle');title.style.cssText='margin:0 0 9px;color:#2d3436;';
-            const badge=document.createElement('span');badge.textContent='TAXI';badge.style.cssText='display:inline-block;background:#fff0df;color:#9a5a1c;border:1px solid #ffd8a8;border-radius:20px;padding:5px 10px;font-size:10px;font-weight:900;letter-spacing:.7px;margin-bottom:12px;';
-            const details=document.createElement('div');details.style.cssText='font-size:13px;color:#636e72;line-height:1.8;';
-            const savedDestinations=Array.isArray(v.tour_destination)?v.tour_destination:[v.tour_destination].filter(Boolean);
-            const offeredDestination=savedDestinations.length?savedDestinations.join(', '):'Destination not specified';
-            details.textContent='Destination: '+offeredDestination+' · Starting Location: '+(v.starting_location||'Not specified')+' · Registration: '+(v.registration_number||'Not provided')+' · Seats: '+Number(v.seating_capacity||0)+' · '+(Number(v.fixed_package_price||0)>0?'Package ₹'+Number(v.fixed_package_price).toLocaleString('en-IN'):'₹'+Number(v.price_per_km||0).toLocaleString('en-IN')+'/km')+' · Driver: '+(v.driver_name||'Independent driver');
-            const action=document.createElement('button');action.type='button';action.textContent='Book Now / Request Taxi';action.style.cssText='margin-top:17px;width:100%;background:#ff9f43;color:#263238;border:0;border-radius:9px;padding:12px 16px;font-weight:800;cursor:pointer;';
-            action.addEventListener('click',()=>openTaxiBookingForm(v));
-            body.append(badge,title,details,action);card.append(media,body);container.appendChild(card);
+            if (!media.childElementCount) {
+                const fallback = document.createElement('span');
+                fallback.textContent = '🚕';
+                fallback.setAttribute('aria-hidden', 'true');
+                media.appendChild(fallback);
+            }
+
+            const content = document.createElement('div');
+            content.className = 'marketplace-card-content';
+            content.style.cssText = 'display:flex;flex-direction:column;gap:0;padding:22px;';
+
+            const tags = document.createElement('div');
+            tags.className = 'taxi-listing-tags';
+            const typeTag = document.createElement('span');
+            const vehicleType = String(vehicle.vehicle_type || 'TAXI').trim().toUpperCase();
+            typeTag.textContent = 'TAXI · ' + vehicleType;
+            typeTag.style.cssText = 'display:inline-flex;align-items:center;padding:5px 10px;border:1px solid #ffd8a8;border-radius:999px;background:#fff0df;color:#9a5a1c;font-size:10px;font-weight:900;letter-spacing:.55px;';
+            tags.appendChild(typeTag);
+
+            const verification = String(vehicle.status || '').toLowerCase();
+            if (['approved', 'verified'].includes(verification)) {
+                const verifiedTag = document.createElement('span');
+                verifiedTag.textContent = '✓ VERIFIED DRIVER';
+                verifiedTag.style.cssText = 'display:inline-flex;align-items:center;padding:5px 10px;border:1px solid #b7e4c7;border-radius:999px;background:#eaf8ef;color:#187443;font-size:10px;font-weight:900;letter-spacing:.35px;';
+                tags.appendChild(verifiedTag);
+            }
+
+            const title = document.createElement('h3');
+            title.textContent = (vehicle.vehicle_type || 'Taxi') + ' · ' + (vehicle.make_model || 'Vehicle');
+            title.style.cssText = 'margin:12px 0 7px;color:#2d3436;font-size:18px;line-height:1.3;font-weight:850;';
+
+            const price = document.createElement('div');
+            price.className = 'taxi-listing-price';
+            price.style.cssText = 'display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 14px;margin:0 0 13px;color:#ff9f43;font-size:17px;font-weight:900;line-height:1.4;font-variant-numeric:tabular-nums;';
+            const perKm = Number(vehicle.price_per_km || 0);
+            const fixedPrice = Number(vehicle.fixed_package_price || 0);
+            if (perKm > 0) {
+                const rate = document.createElement('span');
+                rate.textContent = '₹' + perKm.toLocaleString('en-IN') + ' / km';
+                price.appendChild(rate);
+            }
+            if (fixedPrice > 0) {
+                const packageRate = document.createElement('span');
+                packageRate.textContent = 'Package: ₹' + fixedPrice.toLocaleString('en-IN');
+                packageRate.style.cssText = 'font-size:14px;';
+                price.appendChild(packageRate);
+            }
+            if (!price.childElementCount) {
+                const unavailable = document.createElement('span');
+                unavailable.textContent = 'Pricing on request';
+                price.appendChild(unavailable);
+            }
+
+            const route = document.createElement('div');
+            route.className = 'taxi-listing-route';
+            route.style.cssText = 'display:grid;gap:7px;margin:2px 0 15px;color:#636e72;font-size:13px;line-height:1.5;';
+            const from = document.createElement('div');
+            from.textContent = '🚩 From: ' + (vehicle.starting_location || 'Not specified');
+            const destinations = Array.isArray(vehicle.tour_destination)
+                ? vehicle.tour_destination.filter(Boolean)
+                : [vehicle.tour_destination].filter(Boolean);
+            const to = document.createElement('div');
+            to.textContent = '📍 To / Route: ' + (destinations.length ? destinations.join(', ') : 'Not specified');
+            route.append(from, to);
+
+            const specs = document.createElement('div');
+            specs.className = 'taxi-listing-specs';
+            specs.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px;';
+            const seats = Number(vehicle.seating_capacity || 0);
+            if (seats > 0) specs.appendChild(makePill('Seats', seats + ' Seater'));
+            if (vehicle.registration_number) specs.appendChild(makePill('Reg', vehicle.registration_number));
+            specs.appendChild(makePill('Driver', vehicle.driver_name || 'Independent driver'));
+
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'taxi-listing-book-button';
+            action.textContent = 'VIEW DETAILS · BOOK TAXI';
+            action.style.cssText = 'width:100%;min-height:46px;margin-top:auto;padding:12px 16px;border:0;border-radius:8px;background:#ff9f43;color:#fff;font-size:13px;font-weight:850;letter-spacing:.25px;cursor:pointer;';
+            action.addEventListener('click', () => openTaxiBookingForm(vehicle));
+
+            content.append(tags, title, price, route, specs, action);
+            card.append(media, content);
+            container.appendChild(card);
         });
-    }catch(e){
-        console.error('Taxi listings failed:',e);
-        renderCustomerPackageMessage(container,'Unable to load taxi listings','Please refresh and try again.');
+    } catch (error) {
+        console.error('Taxi listings failed:', error);
+        renderCustomerPackageMessage(container, 'Unable to load taxi listings', 'Please refresh and try again.');
     }
 };
 
