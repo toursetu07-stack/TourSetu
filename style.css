@@ -1066,3 +1066,142 @@ pre, code {
   #customer-pkg-list .request-card-primary-action,
   #customer-pkg-list .request-card-secondary-action { white-space:normal; }
 }
+
+
+/* My Trip Requests — spacious responsive cards and explicit payment-gated status hierarchy. */
+#app #customer-pkg-list[data-view="agency-requests"] {
+  display:grid !important;
+  width:100% !important;
+  max-width:none !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:24px !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] > .agency-request-card {
+  display:flex !important;
+  flex-direction:column !important;
+  min-width:0 !important;
+  width:100% !important;
+  height:100% !important;
+  box-sizing:border-box !important;
+  padding:20px !important;
+  border:1px solid #e7edf0 !important;
+  border-left:4px solid #d6a04a !important;
+  border-radius:18px !important;
+  box-shadow:0 8px 24px rgba(20,45,60,.07) !important;
+  overflow:visible !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-card-topline {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  min-width:0 !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-card-topline > div:first-child {
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  overflow-wrap:anywhere !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-card-meta {
+  line-height:1.65 !important;
+  overflow-wrap:anywhere !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-card-header-actions {
+  flex:0 0 auto !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  flex-direction:row !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-card-header-actions button {
+  writing-mode:horizontal-tb !important;
+  white-space:nowrap !important;
+  word-break:normal !important;
+  width:auto !important;
+  min-width:max-content !important;
+  max-width:100% !important;
+  flex:0 0 auto !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-status {
+  margin-top:auto !important;
+  padding:15px !important;
+  border:1px solid #e8edf2 !important;
+  border-radius:14px !important;
+  background:#f8fafc !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge {
+  display:inline-flex;
+  align-items:center;
+  max-width:100%;
+  padding:7px 11px;
+  border-radius:999px;
+  background:#eef2f6;
+  color:#475569;
+  font-size:11px;
+  line-height:1.3;
+  font-weight:800;
+  white-space:normal;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="approved"],
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="verification"] {
+  background:#fff2d8;
+  color:#9a5700;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="pending"] {
+  background:#eaf2ff;
+  color:#245b9b;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="paid"] {
+  background:#e8f7ee;
+  color:#187443;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="cancelled"],
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-badge[data-state="declined"] {
+  background:#eef0f2;
+  color:#667085;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-message {
+  overflow-wrap:anywhere;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-primary,
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-secondary {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:100% !important;
+  min-height:46px !important;
+  margin-top:13px !important;
+  padding:11px 16px !important;
+  border:0 !important;
+  border-radius:11px !important;
+  background:#16834a !important;
+  color:#fff !important;
+  font-size:13px !important;
+  line-height:1.35 !important;
+  font-weight:800 !important;
+  text-align:center !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+  cursor:pointer !important;
+}
+#app #customer-pkg-list[data-view="agency-requests"] .request-payment-secondary {
+  background:#e8eef5 !important;
+  color:#34495e !important;
+}
+#app .customer-dashboard-header-actions button {
+  flex:0 1 auto !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+}
+@media (max-width: 1050px) {
+  #app #customer-pkg-list[data-view="agency-requests"] { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:20px !important; }
+}
+@media (max-width: 640px) {
+  #app #customer-pkg-list[data-view="agency-requests"] { grid-template-columns:minmax(0,1fr) !important; gap:16px !important; }
+  #app #customer-pkg-list[data-view="agency-requests"] > .agency-request-card { padding:16px !important; }
+  #app #customer-pkg-list[data-view="agency-requests"] .request-card-topline { flex-wrap:wrap !important; }
+  #app #customer-pkg-list[data-view="agency-requests"] .request-card-header-actions { width:100% !important; justify-content:flex-start !important; }
+  #app .customer-dashboard-header-actions { width:100% !important; justify-content:flex-start !important; }
+}
