@@ -104,11 +104,11 @@
 <label>Vehicle photo (optional)<input id="reg-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
 </div>
 <p class="muted">Accepted formats: JPG, PNG, WEBP or PDF. Maximum 10 MB per file. Never share your password or OTP with anyone.</p>
-<div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
+<label id="registration-legal-consent" class="driver-legal-consent"><input id="registration-legal-agree" type="checkbox" required><span>I have read and agree to the <button type="button" class="subtle-link" data-driver-legal="terms">Driver Terms &amp; Conditions</button> and <button type="button" class="subtle-link" data-driver-legal="privacy">Privacy Policy</button>. This agreement is required to create a driver account.</span></label><div class="auth-actions"><button id="auth-submit" class="btn" type="button">Create driver account</button></div><div id="auth-message" class="driver-status" role="status" aria-live="polite"></div>
 </div></section>
 </div>
 <script src="/supabase-config"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0"></script><script src="/toursetu-shared-data.js?v=2026-11-14-shared-master-data-v2"></script>
 <script src="/driver-legal.js?v=2026-12-10-driver-legal-v1"></script>
-<script src="/driver-portal.js?v=2026-12-10-driver-shared-location-options-v1"></script>
+<script src="/driver-portal.js?v=2026-12-10-driver-registration-legal-consent-null-guard-v1"></script>
 <script src="/driver-destinations-fallback-checkbox.js?v=2026-11-15" defer></script>
 </body></html>
