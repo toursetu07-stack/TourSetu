@@ -30,7 +30,7 @@ const money = (value: unknown) => {
 };
 const normalizeStatus = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const isAccepted = (s: string) => ["accepted", "confirmed", "approved"].includes(s);
-const isRejected = (s: string) => ["rejected", "denied", "declined"].includes(s);
+const isRejected = (s: string) => ["rejected", "denied", "declined", "cancelled", "canceled"].includes(s);
 
 function layout(title: string, intro: string, content: string) {
   return `<!doctype html><html><body style="margin:0;background:#f3f6f5;font-family:Arial,Helvetica,sans-serif;color:#18352f">
@@ -228,10 +228,18 @@ async function main() {
     return { email: "", name: "Partner" };
   }
 
-  async function customerEmail(table: string, row: Record<string, unknown>): Promise<string> {
-    const direct = String(row.customer_email || "");
-    if (direct) return direct;
-    return await profileEmail(row.customer_id);
+  async function customerEmail(_table: string, row: Record<string, unknown>): Promise<string> {
+    for (const field of ["customer_email", "email", "guest_email", "passenger_email"]) {
+      const value = String(row[field] || "").trim();
+      if (value) return value;
+    }
+    const userId = row.customer_id || row.user_id;
+    if (!userId) return "";
+    const fromProfile = await profileEmail(userId);
+    if (fromProfile) return fromProfile;
+    const { data, error } = await admin.auth.admin.getUserById(String(userId));
+    if (error) console.warn("Customer auth email lookup failed", error.message);
+    return String(data?.user?.email || "");
   }
 
   async function customerName(userId: unknown): Promise<string> {
@@ -322,29 +330,72 @@ async function main() {
     return { recipient_count: results.length, recipients: results };
   }
 
+  function bookingServiceType(table: string, row: Record<string, unknown>): "Agency" | "Hotel" | "Taxi" {
+    if (table === "hotel_bookings") return "Hotel";
+    if (table === "driver_service_requests") return "Taxi";
+    if (table === "agency_package_bookings") return "Agency";
+    const kind = String(row.booking_type || "").toLowerCase();
+    if (isTaxiBooking(row)) return "Taxi";
+    if (row.hotel_id || kind.includes("hotel") || row.room_type) return "Hotel";
+    return "Agency";
+  }
+
+  function bookingSummary(table: string, row: Record<string, unknown>): string {
+    const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
+    if (table === "hotel_bookings" || (table === "bookings" && bookingServiceType(table, row) === "Hotel")) {
+      return [row.hotel_name || "Hotel stay", row.room_type, row.location].filter(Boolean).map(String).join(" · ");
+    }
+    if (table === "driver_service_requests" || (table === "bookings" && bookingServiceType(table, row) === "Taxi")) {
+      return [row.pickup_distance_origin || trip.starting_location, row.pickup_distance_destination || trip.tour_destination]
+        .filter(Boolean).map(String).join(" → ") || String(row.selected_vehicles || trip.vehicle_model || "Taxi trip");
+    }
+    return String(row.package_title || row.package_id || "Agency package");
+  }
+
   async function statusEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
-    const statusField = table === "hotel_bookings" ? "booking_status" : "status";
+    // agency_package_bookings has no status field in the live schema; the linked legacy booking
+    // emits its status event through public.bookings instead.
+    const statusField = table === "hotel_bookings" ? "booking_status" :
+      (table === "agency_package_bookings" && row.status === undefined && row.booking_status !== undefined ? "booking_status" : "status");
+    if (row[statusField] === undefined || oldRow[statusField] === undefined) {
+      return { skipped: "status_column_missing", status_field: statusField };
+    }
     const previous = normalizeStatus(oldRow[statusField]);
     const current = normalizeStatus(row[statusField]);
-    if (previous !== "pending" || (!isAccepted(current) && !isRejected(current))) return { skipped: "not_pending_to_final_transition" };
+    if (!current || previous === current) return { skipped: "status_unchanged" };
+    const accepted = isAccepted(current);
+    const denied = isRejected(current);
+    if (!accepted && !denied) return { skipped: "status_not_customer_terminal_state", previous, current };
+
     const to = await customerEmail(table, row);
     if (!to) {
       console.warn("Booking status email skipped: customer email missing", { table, id: row.id });
       return { skipped: "customer_email_missing" };
     }
-    const accepted = isAccepted(current);
+    const serviceType = bookingServiceType(table, row);
+    const displayStatus = accepted ? "Accepted" : "Denied";
+    const summary = bookingSummary(table, row);
     const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
-    const item = text(row.package_title || row.hotel_name || row.room_type ||
-      [row.pickup_distance_origin || trip.starting_location, row.pickup_distance_destination || trip.tour_destination].filter(Boolean).join(" → ") ||
-      row.selected_vehicles || "your trip");
+    const dateSummary = table === "hotel_bookings" ? [row.check_in_date, row.check_out_date].filter(Boolean).join(" – ") :
+      String(row.travel_date || trip.travel_date || trip.date || "See your TourSetu dashboard");
+    const dashboardUrl = new URL("/dashboard?booking=" + encodeURIComponent(String(row.id)), APP_URL).toString();
     const html = layout(
-      accepted ? "Your booking is confirmed" : "Booking request update",
-      accepted ? "Good news — your service provider accepted your request." : "Your service provider was unable to accept this request.",
-      detailsTable([["Booking ID", row.id], ["Booking", item], ["Travel Date", row.travel_date || trip.travel_date || row.check_in_date || "See your dashboard"], ["Status", accepted ? "Accepted / Confirmed" : "Rejected / Denied"]]) +
-      `<div style="margin-top:24px">${actionButton("View My Booking", new URL("/dashboard?booking=" + encodeURIComponent(String(row.id)), APP_URL).toString(), "#176b52")}</div>`
+      accepted ? "Your booking has been accepted" : "Your booking request was denied",
+      accepted ? "Good news — your " + serviceType.toLowerCase() + " provider accepted your request." :
+        "Your " + serviceType.toLowerCase() + " provider denied or cancelled your request.",
+      detailsTable([["Booking ID", row.id], ["Service Type", serviceType], ["Package / Stay / Trip", summary],
+        ["Travel / Stay Dates", dateSummary], ["Status", displayStatus]]) +
+      '<div style="margin-top:24px">' + actionButton("View Booking on TourSetu", dashboardUrl, accepted ? "#176b52" : "#53645f") +
+      '<p style="font-size:13px;line-height:1.6;color:#64746f;margin-top:18px">Visit <a href="https://toursetu.in" style="color:#17614f">https://toursetu.in</a> to view your booking details.</p>'
     );
-    const result = await sendEmail(to, accepted ? `TourSetu booking confirmed #${row.id}` : `TourSetu booking update #${row.id}`, html, `booking-status-${table}-${row.id}-${current}`);
-    return { email_id: result?.id || null, recipient: to, status: current };
+    const explicitVersion = row.updated_at || row.driver_response_at || row.approved_at || row.denied_at || row.cancelled_at;
+    const transitionMaterial = JSON.stringify({ previous, current, record: row, old_record: oldRow });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(transitionMaterial));
+    const fingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const eventVersion = String(explicitVersion || fingerprint);
+    const idempotencyKey = "booking-status-" + table + "-" + row.id + "-" + eventVersion;
+    const result = await sendEmail(to, accepted ? "TourSetu booking accepted #" + row.id : "TourSetu booking denied #" + row.id, html, idempotencyKey);
+    return { email_id: result?.id || null, recipient: to, service_type: serviceType, status: displayStatus, previous_status: previous, current_status: current };
   }
 
   return { bookingRequestEmail, statusEmail };
