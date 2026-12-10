@@ -1999,10 +1999,10 @@ async function renderCustomerHomepage(user, options = {}) {
                       <h2 id="result-title" style="margin:0; color:#2d3436; font-size:2rem;">Popular Packages</h2>
                       <p id="result-subtitle" style="color:#636e72; margin-top:5px;">Explore tours from all over India</p>
                   </div>
-                  <div style="display:flex; gap:10px; align-items:center;">
+                  <div class="customer-dashboard-header-actions" style="display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap; min-width:0; max-width:100%;">
                     <button type="button" data-action="customer-requests" style="background:#3498db; color:white; padding:10px 20px; border-radius:10px; font-weight:bold; cursor:pointer; border:none;">My Requests</button>
                     <button type="button" data-action="customer-logout" style="background:#f1f2f6; color:#ff7675; width:auto; padding:10px 20px; border-radius:10px; font-weight:bold; cursor:pointer; border:none;">Logout</button>
-                    <button type="button" data-action="customer-deactivate" style="background:#ff7675; color:white; width:auto; padding:10px 20px; border-radius:10px; font-weight:bold; cursor:pointer; border:none;">Deactivate</button>
+                    <button type="button" data-action="customer-deactivate" style="background:#ff7675; color:white; width:auto; padding:10px 20px; border-radius:10px; font-weight:bold; cursor:pointer; border:none;">Deactivate Account</button>
                   </div>
               </div>
                <div id="customer-pkg-list" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap:25px;"></div>
@@ -3716,7 +3716,8 @@ if (selectedType === 'hotel') {
        XSS-safe DOM renderer
        ============================================================ */
     if (resultTitle) resultTitle.textContent = 'My Trip Requests';
-    if (resultSubtitle) resultSubtitle.textContent = 'Track your inquiries and booking status';
+    if (resultSubtitle) resultSubtitle.textContent = 'Your trip is confirmed only after the required payment is completed.';
+    container.dataset.view = 'agency-requests';
 
     const setAgencyRequestMessage=(title,message,action)=>{
         container.replaceChildren();
@@ -3801,38 +3802,69 @@ if (selectedType === 'hotel') {
 
         const actions=document.createElement('div');
         actions.className='request-card-header-actions';
-        actions.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:6px;';
+        actions.style.cssText='display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto;max-width:100%;';
         if(canCancel){
             const cancelButton=document.createElement('button');
             cancelButton.type='button';
             cancelButton.dataset.agencyRequestAction='cancel';
             cancelButton.dataset.bookingId=String(b.id||'');
             cancelButton.textContent='✕ Cancel Booking';
-            cancelButton.style.cssText='background:#ff7675;color:#fff;border:0;padding:8px 15px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:bold;';
+            cancelButton.style.cssText='display:inline-flex;align-items:center;justify-content:center;writing-mode:horizontal-tb;white-space:nowrap;word-break:normal;flex:0 0 auto;width:auto;max-width:100%;background:#fff1f1;color:#b42318;border:1px solid #fecaca;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:800;';
             actions.appendChild(cancelButton);
         }
         header.append(identity,actions);
         card.appendChild(header);
 
-        const statusPanel=document.createElement('div');
-        statusPanel.className='compact-agency-status request-card-note';
-        statusPanel.style.cssText='margin-top:6px;text-align:left;';
-        const statusLine=document.createElement('p');
-        statusLine.style.cssText='margin:0;font-size:12px;font-weight:800;line-height:1.4;color:'+(paid?'#187443':denied||cancelled?'#b42318':'#7c5b2e')+';';
-        if(paid) statusLine.textContent='Commission verified · Agency contact: '+String(b.agency_contact||'Contact unavailable');
-        else if(cancelled) statusLine.textContent='Booking cancelled';
-        else if(denied) statusLine.textContent='Request declined';
-        else if(hasSubmittedUtr) statusLine.textContent='12-digit UTR submitted · awaiting admin verification';
-        else if(approved) statusLine.textContent='Agency approved · 15% commission payment required to unlock contact';
-        else statusLine.textContent='Waiting for agency approval';
-        statusPanel.appendChild(statusLine);
-        if(approved&&!paid){
+        const statusPanel=document.createElement('section');
+        statusPanel.className='compact-agency-status request-card-note request-payment-status';
+        statusPanel.setAttribute('aria-live','polite');
+        statusPanel.style.cssText='margin-top:12px;text-align:left;';
+        const statusBadge=document.createElement('span');
+        statusBadge.className='request-payment-badge';
+        const statusMessage=document.createElement('p');
+        statusMessage.className='request-payment-message';
+        statusMessage.style.cssText='margin:8px 0 0;font-size:13px;line-height:1.55;color:#475569;';
+        if(paid){
+            statusBadge.textContent='Payment Verified · Booking Confirmed';
+            statusBadge.dataset.state='paid';
+            statusMessage.textContent='Your 15% booking advance is verified. Your trip is confirmed. Agency contact: '+String(b.agency_contact||'Contact unavailable');
+        }else if(cancelled){
+            statusBadge.textContent='Booking Cancelled';
+            statusBadge.dataset.state='cancelled';
+            statusMessage.textContent='This booking request has been cancelled.';
+        }else if(denied){
+            statusBadge.textContent='Request Declined';
+            statusBadge.dataset.state='declined';
+            statusMessage.textContent='The agency could not accept this request. You can explore other available packages.';
+        }else if(hasSubmittedUtr){
+            statusBadge.textContent='Payment Under Verification';
+            statusBadge.dataset.state='verification';
+            statusMessage.textContent='UTR submitted. Your booking will be confirmed once verified.';
+        }else if(approved){
+            statusBadge.textContent='Approved · Payment Pending';
+            statusBadge.dataset.state='approved';
+            statusMessage.textContent='Booking not confirmed yet — complete your 15% booking advance to confirm your trip and unlock vendor contact details.';
+        }else{
+            statusBadge.textContent='Awaiting Partner Approval';
+            statusBadge.dataset.state='pending';
+            statusMessage.textContent="Your request has been sent. You'll be able to pay and confirm once accepted.";
+        }
+        statusPanel.append(statusBadge,statusMessage);
+        if(approved&&!paid&&!hasSubmittedUtr){
             const paymentButton=document.createElement('button');
             paymentButton.type='button';
             paymentButton.dataset.agencyRequestAction='payment';
             paymentButton.dataset.bookingId=String(b.id||'');
-            paymentButton.textContent=hasSubmittedUtr?'VIEW UTR STATUS':'PAY 15% COMMISSION ('+moneyInr(platformCommissionAmount)+')';
-            paymentButton.style.cssText='margin-top:7px;background:#2ecc71;color:#fff;padding:8px 12px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:800;';
+            paymentButton.textContent='Pay Advance to Confirm ('+moneyInr(platformCommissionAmount)+')';
+            paymentButton.className='request-payment-primary';
+            statusPanel.appendChild(paymentButton);
+        }else if(approved&&!paid&&hasSubmittedUtr){
+            const paymentButton=document.createElement('button');
+            paymentButton.type='button';
+            paymentButton.dataset.agencyRequestAction='payment';
+            paymentButton.dataset.bookingId=String(b.id||'');
+            paymentButton.textContent='View Payment Status';
+            paymentButton.className='request-payment-secondary';
             statusPanel.appendChild(paymentButton);
         }
         card.appendChild(statusPanel);
