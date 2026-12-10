@@ -538,7 +538,14 @@ Deno.serve(async (req: Request) => {
     const handlers = await main();
     let result: unknown;
     if (type === "INSERT") result = await handlers.bookingRequestEmail(table, row);
-    else {\n      const utrResult = await handlers.utrDecisionEmail(table, row, oldRow);\n      if (!(utrResult && typeof utrResult === "object" && "skipped" in utrResult && (utrResult as { skipped: string }).skipped === "table_has_no_utr_state")) {\n        result = utrResult;\n      } else {\n        result = await handlers.statusEmail(table, row, oldRow);\n      }\n    }
+    else {
+      const utrResult = await handlers.utrDecisionEmail(table, row, oldRow);
+      if (!(utrResult && typeof utrResult === "object" && "skipped" in utrResult && (utrResult as { skipped: string }).skipped === "table_has_no_utr_state")) {
+        result = utrResult;
+      } else {
+        result = await handlers.statusEmail(table, row, oldRow);
+      }
+    }
     return Response.json({ success: true, table, type, result }, { headers: corsHeaders });
   } catch (error) {
     console.error("send-booking-email failed", error);
