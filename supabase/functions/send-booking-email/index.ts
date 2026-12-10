@@ -220,8 +220,6 @@ async function main() {
     const bookingId = String(row.id ?? "");
     const base = new URL("/dashboard", APP_URL);
     base.searchParams.set("booking", bookingId);
-    const accept = new URL(base); accept.searchParams.set("decision", "accept");
-    const deny = new URL(base); deny.searchParams.set("decision", "deny");
     const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
     const resolvedName = String(row.customer_name || trip.customer_name || await customerName(row.customer_id) || "");
     const emailRow = { ...row, customer_name: resolvedName || row.customer_email || "Customer" };
@@ -229,7 +227,7 @@ async function main() {
     const html = layout("New booking request", `A customer has requested a booking with ${esc(recipient.name)}.`,
       detailsTable(rows) +
       `<div style="margin:24px 0 8px;font-size:14px;line-height:1.6">Sign in to your TourSetu partner dashboard to review this request. The decision links only open the dashboard; the booking cannot be changed from this email.</div>
-      <div>${actionButton("Accept Booking", accept.toString(), "#176b52")}${actionButton("Deny Booking", deny.toString(), "#a33b3b")}</div>
+      <div>${actionButton("Accept Booking", base.toString(), "#176b52")}${actionButton("Deny Booking", base.toString(), "#a33b3b")}</div>
       <p style="font-size:12px;color:#71817c;margin-top:18px">You must authenticate in TourSetu before any booking status change is permitted.</p>`);
     const result = await sendEmail(recipient.email, `New TourSetu booking request #${bookingId}`, html, `booking-request-${table}-${bookingId}`);
     return { email_id: result?.id || null, recipient: recipient.email };
