@@ -4514,7 +4514,7 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
     const distanceStatus=document.getElementById('pickup-distance-value')?.textContent||'';
     const packageStart=String(window.currentBookingPackage?.starting_location||'').trim();
     const pickupRate=Number(window.currentBookingPackage?.pickup_km_rate)||0;
-    if(pickupRate>0 && pickupCity.toLowerCase()!==packageStart.toLowerCase() && distanceStatus==='Distance unavailable'){
+    if(pickupRate>0 && pickupCity.toLowerCase()!==packageStart.toLowerCase() && (!packageStart || distanceStatus==='Distance unavailable' || distanceStatus==='Agency starting city unavailable')){
         unlock();alert("❌ Pickup distance could not be calculated. Please choose the city again or try later.");return;
     }
     let totalPrice=0;
