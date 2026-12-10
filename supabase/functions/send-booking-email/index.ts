@@ -330,26 +330,53 @@ async function main() {
     return { recipient_count: results.length, recipients: results };
   }
 
-  function bookingServiceType(table: string, row: Record<string, unknown>): "Agency" | "Hotel" | "Taxi" {
-    if (table === "hotel_bookings") return "Hotel";
+  function bookingServiceType(table: string, row: Record<string, unknown>): "Tour Agency" | "Agency Fleet" | "Hotel" | "Taxi" {
+    // Taxi is reserved for the dedicated independent-driver request workflow.
     if (table === "driver_service_requests") return "Taxi";
-    if (table === "agency_package_bookings") return "Agency";
-    const kind = String(row.booking_type || "").toLowerCase();
-    if (isTaxiBooking(row)) return "Taxi";
-    if (row.hotel_id || kind.includes("hotel") || row.room_type) return "Hotel";
-    return "Agency";
+    if (table === "hotel_bookings") return "Hotel";
+    if (table === "agency_package_bookings") return "Tour Agency";
+    if (table === "bookings") {
+      const kind = String(row.booking_type || "").toLowerCase();
+      if (row.hotel_id || kind.includes("hotel") || row.room_type) return "Hotel";
+      const selected = String(row.selected_vehicles || "");
+      if (/vehicle_id\\s*:/i.test(selected)) return "Agency Fleet";
+      return "Tour Agency";
+    }
+    return "Tour Agency";
   }
 
-  function bookingSummary(table: string, row: Record<string, unknown>): string {
+  async function bookingSummary(table: string, row: Record<string, unknown>): Promise<string> {
     const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
     if (table === "hotel_bookings" || (table === "bookings" && bookingServiceType(table, row) === "Hotel")) {
       return [row.hotel_name || "Hotel stay", row.room_type, row.location].filter(Boolean).map(String).join(" · ");
     }
-    if (table === "driver_service_requests" || (table === "bookings" && bookingServiceType(table, row) === "Taxi")) {
+    if (table === "driver_service_requests") {
       return [row.pickup_distance_origin || trip.starting_location, row.pickup_distance_destination || trip.tour_destination]
-        .filter(Boolean).map(String).join(" → ") || String(row.selected_vehicles || trip.vehicle_model || "Taxi trip");
+        .filter(Boolean).map(String).join(" → ") || String(trip.vehicle_model || "Taxi trip");
     }
-    return String(row.package_title || row.package_id || "Agency package");
+
+    const packageId = Number(row.package_id);
+    const selected = String(row.selected_vehicles || "");
+    const matches = [...selected.matchAll(/(\\d+)\\s*x\\s*vehicle_id\\s*:\\s*([A-Za-z0-9_-]+)/gi)];
+    if (matches.length && Number.isSafeInteger(packageId) && packageId > 0) {
+      const { data: pkg, error } = await admin.from("packages").select("title,vehicles")
+        .eq("id", packageId).maybeSingle();
+      if (error) console.warn("Agency package vehicle-name lookup failed", error.message);
+      const vehicles = Array.isArray(pkg?.vehicles) ? pkg.vehicles as Array<Record<string, unknown>> : [];
+      const labels = matches.map((match) => {
+        const vehicleId = match[2];
+        const vehicle = vehicles.find((item) => String(item.id || "") === vehicleId);
+        const name = String(vehicle?.name || vehicle?.model || "Vehicle");
+        return `${match[1]}× ${name}`;
+      });
+      return [String(row.package_title || pkg?.title || "Agency package"), ...labels].filter(Boolean).join(" · ");
+    }
+
+    const cleanSelected = selected
+      .replace(/(\\d+)\\s*x\\s*vehicle_id\\s*:\\s*[A-Za-z0-9_-]+/gi, "$1× Vehicle")
+      .replace(/vehicle_id\\s*:\\s*[A-Za-z0-9_-]+/gi, "Vehicle")
+      .trim();
+    return String(row.package_title || cleanSelected || row.package_id || "Agency package");
   }
 
   async function statusEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
@@ -374,15 +401,22 @@ async function main() {
     }
     const serviceType = bookingServiceType(table, row);
     const displayStatus = accepted ? "Accepted" : "Denied";
-    const summary = bookingSummary(table, row);
+    const summary = await bookingSummary(table, row);
     const trip = (row.trip_details && typeof row.trip_details === "object" ? row.trip_details : {}) as Record<string, unknown>;
     const dateSummary = table === "hotel_bookings" ? [row.check_in_date, row.check_out_date].filter(Boolean).join(" – ") :
       String(row.travel_date || trip.travel_date || trip.date || "See your TourSetu dashboard");
     const dashboardUrl = new URL("/dashboard?booking=" + encodeURIComponent(String(row.id)), APP_URL).toString();
     const html = layout(
       accepted ? "Your booking has been accepted" : "Your booking request was denied",
-      accepted ? "Good news — your " + serviceType.toLowerCase() + " provider accepted your request." :
-        "Your " + serviceType.toLowerCase() + " provider denied or cancelled your request.",
+      accepted
+        ? serviceType === "Taxi" ? "Good news — your taxi driver accepted your request."
+          : serviceType === "Tour Agency" ? "Good news — your tour agency accepted your request."
+          : serviceType === "Agency Fleet" ? "Good news — your agency fleet accepted your request."
+          : "Good news — your hotel provider accepted your request."
+        : serviceType === "Taxi" ? "Your taxi driver denied or cancelled your request."
+          : serviceType === "Tour Agency" ? "Your tour agency denied or cancelled your request."
+          : serviceType === "Agency Fleet" ? "Your agency fleet denied or cancelled your request."
+          : "Your hotel provider denied or cancelled your request.",
       detailsTable([["Booking ID", row.id], ["Service Type", serviceType], ["Package / Stay / Trip", summary],
         ["Travel / Stay Dates", dateSummary], ["Status", displayStatus]]) +
       '<div style="margin-top:24px">' + actionButton("View Booking on TourSetu", dashboardUrl, accepted ? "#176b52" : "#53645f") +
