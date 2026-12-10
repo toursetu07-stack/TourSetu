@@ -1267,7 +1267,7 @@ async function showDashboard(user) {
         return;
     }
     if(role==='driver'){
-        window.location.replace('/driver/index.html');
+        window.location.replace('/driver/');
         return;
     }
     if(role==='agency'){
