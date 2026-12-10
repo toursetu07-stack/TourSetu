@@ -68,42 +68,43 @@ let mode='register';
 let editingVehicleId=null;
 let currentDriverProfile=null;
 let driverRealtimeChannel=null;
-const DRIVER_CITY_FALLBACK=['Almora','Ranikhet','Bageshwar','Champawat','Gopeshwar','Joshimath','Dehradun','Rishikesh','Haridwar','Haldwani','Nainital','Pauri','Srinagar','Pithoragarh','Rudraprayag','Guptkashi','Ukhimath','Uttarkashi','Barkot','Gangotri','Yamunotri','Kedarnath','Badrinath'];
-const DRIVER_TEMPLE_FALLBACK=[
-'Char Dham Yatra (Uttarakhand)','Kedarnath Temple','Badrinath Temple','Gangotri Temple','Yamunotri Temple',
-'Tungnath Temple','Rudranath Temple','Madhyamaheshwar Temple','Kalpeshwar Temple','Yogadhyan Badri',
-'Bhavishya Badri','Vridha Badri','Adi Badri','Devprayag (Panch Prayag)','Rudraprayag (Panch Prayag)',
-'Karnaprayag (Panch Prayag)','Nandprayag (Panch Prayag)','Vishnuprayag (Panch Prayag)',
-'Neem Karoli Baba Kainchi Dham','Jageshwar Dham','Kasar Devi Temple','Chitai Golu Devta Temple',
-'Naina Devi Temple (Nainital)','Purnagiri Temple','Surkanda Devi Temple','Chandrabadni Temple',
-'Dhari Devi Temple','Kartik Swami Temple','Triyuginarayan Temple','Kalimath Temple','Har Ki Pauri (Haridwar)',
-'Mansa Devi Temple (Haridwar)','Chandi Devi Temple (Haridwar)','Neelkanth Mahadev Temple (Rishikesh)',
-'Haidakhan Babaji Temple','Mahasu Devta Temple','Baijnath Temple','Bagnath Temple (Bageshwar)',
-'Bhairav Temple (Almora)','Katarmal Sun Temple','Binsar Mahadev Temple','Golu Devta Temple (Ghorakhal)',
-'Garjiya Devi Temple','Anusuya Devi Temple','Raghunath Temple (Devprayag)','Lakhamandal Temple',
-'Tapkeshwar Mahadev Temple','Prakasheshwar Mahadev Temple','Santala Devi Temple','Kunjapuri Devi Temple',
-'Baleshwar Temple (Champawat)','Nagnath Temple (Pithoragarh)','Kapileshwar Mahadev Temple',
-'Patal Bhuvaneshwar Cave Temple','Haat Kalika Temple (Gangolihat)','Thal Kedar Temple',
-'Maya Devi Temple (Haridwar)','Daksha Mahadev Temple (Kankhal)','Bharat Mandir (Rishikesh)',
-'Raghunath Temple (Joshimath)','Narsingh Temple (Joshimath)'
-];
-const DRIVER_CITY_OPTIONS=Array.isArray(window.TOURSETU_UK_CITIES)&&window.TOURSETU_UK_CITIES.length?window.TOURSETU_UK_CITIES:DRIVER_CITY_FALLBACK;
-const DRIVER_TEMPLE_OPTIONS=Array.isArray(window.TOURSETU_UK_TEMPLES)&&window.TOURSETU_UK_TEMPLES.length?window.TOURSETU_UK_TEMPLES:DRIVER_TEMPLE_FALLBACK;
+// Use the exact shared master-data arrays loaded by the customer dashboard.
+const DRIVER_CITY_OPTIONS=Array.isArray(window.TOURSETU_UK_CITIES)?window.TOURSETU_UK_CITIES:[];
+const DRIVER_TEMPLE_OPTIONS=Array.isArray(window.TOURSETU_UK_TEMPLES)?window.TOURSETU_UK_TEMPLES:[];
+function setSelectValuePreservingLegacy(select,value,placeholder){
+ if(!select)return;
+ const saved=String(value??'').trim();
+ if(!saved){select.value='';return;}
+ let option=[...select.options].find(item=>item.value===saved);
+ if(!option){option=new Option(saved+' (saved value)',saved);option.dataset.legacy='true';select.add(option);}
+ select.value=saved;
+}
+function populateDriverSelect(select,values,placeholder){
+ if(!select)return;
+ const previous=select.value;
+ select.replaceChildren(new Option(placeholder,''));
+ values.forEach(value=>select.add(new Option(String(value),String(value))));
+ setSelectValuePreservingLegacy(select,previous,placeholder);
+}
 function getSelectedVehicleDestinations(){const selected=document.querySelector('#vehicle-tour-destination-list input[name="vehicle-tour-destination"]:checked');return selected?[selected.value]:[];}
 function populateVehicleLocationOptions(){
- const city=$('vehicle-starting-location'),dest=$('vehicle-tour-destination-list');
- if(city){city.replaceChildren(new Option('Select Uttarakhand city',''));DRIVER_CITY_OPTIONS.forEach(v=>city.add(new Option(v,v)));}
- if(!dest)return;
- dest.replaceChildren();
- DRIVER_TEMPLE_OPTIONS.forEach(v=>{
-  const label=document.createElement('label');label.className='destination-option';
-  const input=document.createElement('input');input.type='radio';input.name='vehicle-tour-destination';input.value=v;input.required=true;
-  const text=document.createElement('span');text.textContent=v;
-  label.append(input,text);dest.append(label);
- });
- if(!dest.children.length){
-  const empty=document.createElement('p');empty.className='field-note';empty.textContent='Temple destinations could not be loaded. Please refresh this page or contact support.';dest.append(empty);
+ const city=$('vehicle-starting-location');
+ populateDriverSelect(city,DRIVER_CITY_OPTIONS,'Select starting city');
+ const dest=$('vehicle-tour-destination-list');
+ if(dest){
+  dest.replaceChildren();
+  DRIVER_TEMPLE_OPTIONS.forEach(value=>{
+   const label=document.createElement('label');label.className='destination-option';
+   const input=document.createElement('input');input.type='radio';input.name='vehicle-tour-destination';input.value=String(value);input.required=true;
+   const text=document.createElement('span');text.textContent=String(value);
+   label.append(input,text);dest.append(label);
+  });
+  if(!dest.children.length){
+   const empty=document.createElement('p');empty.className='field-note';empty.textContent='Tour destinations could not be loaded. Please refresh this page or contact support.';dest.append(empty);
+  }
  }
+ populateDriverSelect($('reg-starting-location'),DRIVER_CITY_OPTIONS,'Select starting city');
+ populateDriverSelect($('reg-tour-destination'),DRIVER_TEMPLE_OPTIONS,'Select tour destination');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',populateVehicleLocationOptions,{once:true});
 else populateVehicleLocationOptions();
@@ -143,7 +144,7 @@ async function ensureInitialDriverVehicle(user,profile,draft){
 async function uploadVehiclePhoto(file,uid){if(!file)return null;if(file.size>10*1024*1024)throw Error('Vehicle photo must be 10 MB or smaller.');if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Vehicle photo must be JPG, PNG or WEBP.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80);const path=uid+'/'+crypto.randomUUID()+'-'+safe;const {error}=await db.storage.from('driver-vehicle-photos').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;return path;}
 async function saveDriver(user,docs){const missing=driverDocumentSpecs.filter(([column])=>!docs?.[column]);if(missing.length)throw Error('Refusing to save an incomplete driver application. Missing: '+missing.map(x=>x[1]).join(', ')+'.');return completeDriverApplication(user,null,{files:{}});}
 
-$('auth-submit').addEventListener('click',async()=>{const btn=$('auth-submit');btn.disabled=true;let stage='starting registration';try{msg('auth-message','Please wait…');stage='validating registration details';const full_name=$('full-name').value.trim(),phone=$('phone').value.trim(),email=$('email').value.trim(),password=$('password').value;const vehicle={vehicle_type:$('reg-vehicle-type').value,make_model:$('reg-vehicle-model').value.trim(),registration_number:$('reg-vehicle-reg').value.trim(),seating_capacity:$('reg-vehicle-seats').value,price_per_km:$('reg-vehicle-rate').value,fixed_package_price:$('reg-vehicle-fixed-price').value,starting_location:$('reg-starting-location').value.trim(),tour_destination:$('reg-tour-destination').value.trim()};if(!full_name||!phone||!email||password.length<8)throw Error('Enter full name, mobile number, email and a password of at least 8 characters.');if(!/^[+0-9()\s-]{7,20}$/.test(phone)||phone.replace(/\D/g,'').length<10)throw Error('Enter a valid mobile number.');if(!vehicle.make_model||!vehicle.registration_number||!Number(vehicle.seating_capacity)||!vehicle.starting_location||!vehicle.tour_destination||(!Number(vehicle.price_per_km||0)&&!(Number(vehicle.fixed_package_price)>0)))throw Error('Complete all required vehicle details, starting location, destination and either per-km or fixed package price.');if(!$('registration-legal-agree').checked)throw Error('Please read and accept the Driver Terms & Conditions and Privacy Policy.');const files=selectedDriverKycFiles();const missing=driverDocumentSpecs.filter(([,label,inputId])=>!files[inputId]);if(missing.length)throw Error('Please upload all required personal and vehicle documents. Missing: '+missing.map(x=>x[1]).join(', ')+'.');for(const [column,label,inputId] of driverDocumentSpecs){const file=files[inputId];if(file.size>10*1024*1024)throw Error(label+' must be 10 MB or smaller.');if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type))throw Error(label+' must be JPG, PNG, WEBP or PDF.');}for(const id of ['reg-vehicle-permit','reg-vehicle-fitness','reg-vehicle-puc','reg-vehicle-photo']){const file=files[id];if(file&&file.size>10*1024*1024)throw Error('Each optional vehicle document/photo must be 10 MB or smaller.');}stage='preserving registration documents on this device';await saveDriverKycDraft(email,{full_name,phone,files,vehicle});stage='creating your secure account';const {data,error}=await db.auth.signUp({email,password,options:{data:{role:'driver',full_name,phone},emailRedirectTo:'https://toursetu.in/signin'}});if(error)throw error;if(!data?.user)throw Error('Supabase did not return a user account. Your local registration draft has been retained.');if(!data.session){msg('auth-message','Verification link sent to your email. Your registration details and selected documents are safely retained in this browser. Verify your email; TourSetu will reopen this Driver registration flow and complete the uploads automatically.');return;}stage='saving your legal acceptance';const accepted=await window.TourSetuDriverLegal.record(data.user.id);if(accepted.error)throw accepted.error;stage='uploading documents and saving your driver and vehicle records';const draft=await getDriverKycDraft(email);await completeDriverApplication(data.user,null,draft);const {data:profile,error:profileError}=await db.from('driver_profiles').select('*').eq('user_id',data.user.id).single();if(profileError)throw profileError;await ensureInitialDriverVehicle(data.user,profile,draft);await clearDriverKycDraft(data.user.email);stage='opening your driver dashboard';await loadDashboard(data.user);}catch(e){console.error('[TourSetu driver portal]',stage,e);msg('auth-message','Could not complete '+stage+': '+errorText(e));}finally{btn.disabled=false;}});
+$('auth-submit').addEventListener('click',async()=>{const btn=$('auth-submit');btn.disabled=true;let stage='starting registration';try{msg('auth-message','Please wait…');stage='validating registration details';const full_name=$('full-name').value.trim(),phone=$('phone').value.trim(),email=$('email').value.trim(),password=$('password').value;const vehicle={vehicle_type:$('reg-vehicle-type').value,make_model:$('reg-vehicle-model').value.trim(),registration_number:$('reg-vehicle-reg').value.trim(),seating_capacity:$('reg-vehicle-seats').value,price_per_km:$('reg-vehicle-rate').value,fixed_package_price:$('reg-vehicle-fixed-price').value,starting_location:$('reg-starting-location').value,tour_destination:$('reg-tour-destination').value};if(!full_name||!phone||!email||password.length<8)throw Error('Enter full name, mobile number, email and a password of at least 8 characters.');if(!/^[+0-9()\s-]{7,20}$/.test(phone)||phone.replace(/\D/g,'').length<10)throw Error('Enter a valid mobile number.');if(!vehicle.make_model||!vehicle.registration_number||!Number(vehicle.seating_capacity)||!DRIVER_CITY_OPTIONS.includes(vehicle.starting_location)||!DRIVER_TEMPLE_OPTIONS.includes(vehicle.tour_destination)||(!Number(vehicle.price_per_km||0)&&!(Number(vehicle.fixed_package_price)>0)))throw Error('Complete all required vehicle details, starting location, destination and either per-km or fixed package price.');if(!$('registration-legal-agree').checked)throw Error('Please read and accept the Driver Terms & Conditions and Privacy Policy.');const files=selectedDriverKycFiles();const missing=driverDocumentSpecs.filter(([,label,inputId])=>!files[inputId]);if(missing.length)throw Error('Please upload all required personal and vehicle documents. Missing: '+missing.map(x=>x[1]).join(', ')+'.');for(const [column,label,inputId] of driverDocumentSpecs){const file=files[inputId];if(file.size>10*1024*1024)throw Error(label+' must be 10 MB or smaller.');if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type))throw Error(label+' must be JPG, PNG, WEBP or PDF.');}for(const id of ['reg-vehicle-permit','reg-vehicle-fitness','reg-vehicle-puc','reg-vehicle-photo']){const file=files[id];if(file&&file.size>10*1024*1024)throw Error('Each optional vehicle document/photo must be 10 MB or smaller.');}stage='preserving registration documents on this device';await saveDriverKycDraft(email,{full_name,phone,files,vehicle});stage='creating your secure account';const {data,error}=await db.auth.signUp({email,password,options:{data:{role:'driver',full_name,phone},emailRedirectTo:'https://toursetu.in/signin'}});if(error)throw error;if(!data?.user)throw Error('Supabase did not return a user account. Your local registration draft has been retained.');if(!data.session){msg('auth-message','Verification link sent to your email. Your registration details and selected documents are safely retained in this browser. Verify your email; TourSetu will reopen this Driver registration flow and complete the uploads automatically.');return;}stage='saving your legal acceptance';const accepted=await window.TourSetuDriverLegal.record(data.user.id);if(accepted.error)throw accepted.error;stage='uploading documents and saving your driver and vehicle records';const draft=await getDriverKycDraft(email);await completeDriverApplication(data.user,null,draft);const {data:profile,error:profileError}=await db.from('driver_profiles').select('*').eq('user_id',data.user.id).single();if(profileError)throw profileError;await ensureInitialDriverVehicle(data.user,profile,draft);await clearDriverKycDraft(data.user.email);stage='opening your driver dashboard';await loadDashboard(data.user);}catch(e){console.error('[TourSetu driver portal]',stage,e);msg('auth-message','Could not complete '+stage+': '+errorText(e));}finally{btn.disabled=false;}});
 const kycMap=[['id_document_path','Government ID','id-doc'],['pan_document_path','PAN card','pan-doc'],['licence_front_path','Driving licence front','lic-front'],['licence_back_path','Driving licence back','lic-back'],['police_verification_path','Police verification','police-doc'],['bank_proof_path','Bank proof','bank-doc'],['car_rc_url','Car RC','car-rc'],['car_insurance_url','Car Insurance','car-insurance'],['car_front_photo_url','Car Front Photo','car-front-photo'],['car_back_photo_url','Car Back Photo','car-back-photo'],['car_number_plate_photo_url','Car Number Plate Photo','car-number-plate-photo']];
 async function ensureKyc(profile,user){const missing=kycMap.filter(([col])=>!profile[col]);$('kyc-completion').classList.toggle('driver-hidden',missing.length===0);$('kyc-fields').replaceChildren();missing.forEach(([col,label,id])=>{const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement('input');input.type='file';input.accept='.jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf';input.id='kyc-'+id;input.required=true;wrap.append(input);$('kyc-fields').append(wrap);});const submit=$('submit-kyc');if(!submit.dataset.bound){submit.dataset.bound='1';submit.addEventListener('click',async()=>{const b=submit;b.disabled=true;const uploaded=[];try{const active=kycMap.filter(([col])=>!currentDriverProfile?.[col]);const patch={updated_at:new Date().toISOString()};for(const [col,label,id] of active){const file=$('kyc-'+id)?.files?.[0];if(!file)throw Error('Please upload '+label+'.');const path=await upload(file,user.id,id);patch[col]=path;uploaded.push(path);}const {data:saved,error}=await db.from('driver_profiles').update(patch).eq('user_id',user.id).select('*').maybeSingle();if(error)throw error;if(!saved?.user_id)throw Error('No driver application row was updated. Please sign in again or contact support.');currentDriverProfile=saved;alert('All 11 required documents are uploaded and saved successfully.');await loadDashboard(user);}catch(e){if(uploaded.length){const {error:cleanupError}=await db.storage.from('driver-verification-documents').remove(uploaded);if(cleanupError)console.warn('Could not clean incomplete KYC uploads',cleanupError);}alert('Document submission failed: '+errorText(e));}finally{b.disabled=false;}});}}
 
@@ -183,9 +184,16 @@ function editVehicle(v){
  $('vehicle-seats').value=v.seating_capacity||'';
  $('vehicle-rate').value=v.price_per_km||'';
  $('vehicle-fixed-package-price').value=v.fixed_package_price||'';
- $('vehicle-starting-location').value=v.starting_location||'';
+ setSelectValuePreservingLegacy($('vehicle-starting-location'),v.starting_location,'Select starting city');
  const savedDestinations=Array.isArray(v.tour_destination)?v.tour_destination:[v.tour_destination].filter(Boolean);
  const savedDestination=String(savedDestinations.find(Boolean)||'');
+ const destinationList=$('vehicle-tour-destination-list');
+ if(savedDestination&&!DRIVER_TEMPLE_OPTIONS.includes(savedDestination)){
+  const label=document.createElement('label');label.className='destination-option';
+  const legacy=document.createElement('input');legacy.type='radio';legacy.name='vehicle-tour-destination';legacy.value=savedDestination;legacy.required=true;
+  const text=document.createElement('span');text.textContent=savedDestination+' (saved value)';
+  label.append(legacy,text);destinationList.append(label);
+ }
  document.querySelectorAll('#vehicle-tour-destination-list input[name="vehicle-tour-destination"]').forEach(input=>{input.checked=input.value===savedDestination;});
  ['vehicle-rc','vehicle-permit','vehicle-insurance','vehicle-fitness','vehicle-puc','vehicle-photo'].forEach(id=>{$(id).value='';});
  $('vehicle-edit-note').textContent='Existing uploaded documents/photos will be kept unless you choose replacement files.';
