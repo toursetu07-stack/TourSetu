@@ -1205,3 +1205,35 @@ pre, code {
   #app #customer-pkg-list[data-view="agency-requests"] .request-card-header-actions { width:100% !important; justify-content:flex-start !important; }
   #app .customer-dashboard-header-actions { width:100% !important; justify-content:flex-start !important; }
 }
+
+
+/* Independent Taxi marketplace cards share the Agency Packages 3-column rhythm. */
+#app #customer-pkg-list[data-view="taxi-listings"] {
+  display: grid !important;
+  grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+  gap: 24px !important;
+  align-items: stretch;
+}
+@media (min-width: 768px) {
+  #app #customer-pkg-list[data-view="taxi-listings"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (min-width: 1024px) {
+  #app #customer-pkg-list[data-view="taxi-listings"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-card { min-width:0; }
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-media {
+  width:100%; aspect-ratio:16 / 9; height:auto; min-height:0;
+  display:flex; align-items:center; justify-content:center; overflow:hidden;
+  background:#f4f7f6;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-media img {
+  display:block; width:100%; height:100%; object-fit:cover; object-position:center;
+}
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-badges { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-route > div { overflow-wrap:anywhere; }
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-specs { min-width:0; }
+#customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-cta { margin-top:auto; }
