@@ -4504,10 +4504,19 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
     const pickupTime=document.getElementById('cust-pickup-time')?.value||'';
     const phone=document.getElementById('cust-phone')?.value.trim()||'';
     const travelDate=document.getElementById('cust-travel-date')?.value||'';
+    const pickupCity=document.getElementById('cust-city')?.value.trim()||'';
+    if(!pickupCity){unlock();alert("❌ Please select your pickup city.");document.getElementById('cust-city')?.focus();return;}
     if(!pickupLocation||!pickupTime||!phone||!travelDate){unlock();alert("❌ Enter exact pickup location, preferred pickup time, travel date and 10-digit mobile number.");return;}
     if(!/^[6-9]\d{9}$/.test(phone)){unlock();alert("❌ Please enter a valid 10-digit mobile number.");return;}
     const policy=document.getElementById('policy-consent');
     if(policy&&!policy.checked){unlock();alert("❌ Please accept the Cancellation & Refund Policy.");return;}
+    await window.updatePickupDistancePreview();
+    const distanceStatus=document.getElementById('pickup-distance-value')?.textContent||'';
+    const packageStart=String(window.currentBookingPackage?.starting_location||'').trim();
+    const pickupRate=Number(window.currentBookingPackage?.pickup_km_rate)||0;
+    if(pickupRate>0 && pickupCity.toLowerCase()!==packageStart.toLowerCase() && distanceStatus==='Distance unavailable'){
+        unlock();alert("❌ Pickup distance could not be calculated. Please choose the city again or try later.");return;
+    }
     let totalPrice=0;
     const selectedVehicles=Array.from(document.querySelectorAll('.book-v-check:checked')).map(el=>{
         const id=String(el.dataset.id||''), rate=Number.parseFloat(el.dataset.rate)||0;
@@ -4523,10 +4532,11 @@ window.handleBookingInquiry = async function(packageId,packageTitle,agencyId,age
     try{
         const {data,error}=await client.from('bookings').insert([{
             package_id:packageId,package_title:packageTitle,customer_id:user.id,customer_email:user.email,
-            customer_address:pickupLocation+' | Preferred pickup time: '+pickupTime,customer_phone:phone,travel_date:travelDate,
+            customer_address:'Pickup city: '+pickupCity+' | '+pickupLocation+' | Preferred pickup time: '+pickupTime,customer_phone:phone,travel_date:travelDate,
             selected_vehicles:selectedVehicles.join(', '),total_price:Number(totalPrice.toFixed(2)),status:'pending',
+            pickup_km_rate:Number(window.currentBookingPackage?.pickup_km_rate)||0,
             pickup_distance_km:Number(window.currentPickupDistanceKm)||0,pickup_distance_charge:Number(window.currentPickupDistanceCharge)||0,
-            pickup_distance_origin:String(window.currentBookingPackage?.starting_location||''),pickup_distance_destination:String(document.getElementById('cust-city')?.value||''),
+            pickup_distance_origin:String(window.currentBookingPackage?.starting_location||''),pickup_distance_destination:pickupCity,
             agency_id:agencyId,agency_email:agencyEmail,...addonValues
         }]).select('id');
         if(error)throw error;
@@ -5206,6 +5216,35 @@ window.showPackageDetails = function(pEncoded) {
 
     const pickupWrap = tourSetuCreateElement('div');
     tourSetuSetStyles(pickupWrap, 'display:grid;gap:12px;margin-bottom:14px;');
+    const pickupCityLabel = tourSetuCreateElement('label', '🏙️ SELECT CITY');
+    pickupCityLabel.setAttribute('for', 'cust-city');
+    tourSetuSetStyles(pickupCityLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
+    const pickupCity = tourSetuCreateElement('select');
+    pickupCity.id = 'cust-city';
+    pickupCity.required = true;
+    pickupCity.setAttribute('aria-label', 'Select pickup city');
+    const pickupCityPlaceholder = tourSetuCreateElement('option', 'Select pickup city');
+    pickupCityPlaceholder.value = '';
+    pickupCity.appendChild(pickupCityPlaceholder);
+    UTTARAKHAND_PICKUP_CITIES.forEach(function(cityName) {
+        const option = tourSetuCreateElement('option', cityName);
+        option.value = cityName;
+        pickupCity.appendChild(option);
+    });
+    tourSetuSetStyles(pickupCity, 'width:100%;padding:12px;border:2px solid #ff9f43;border-radius:9px;box-sizing:border-box;min-height:46px;background:#fff;color:#2d3436;font:inherit;font-size:14px;');
+    const pickupDistanceSummary = tourSetuCreateElement('div');
+    tourSetuSetStyles(pickupDistanceSummary, 'display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;background:#f5f9ff;border:1px solid #d7e5fb;border-radius:9px;font-size:12px;color:#475569;');
+    const pickupDistanceValue = tourSetuCreateElement('div');
+    const distanceTitle = tourSetuCreateElement('b', 'Road distance');
+    const distanceValue = tourSetuCreateElement('div', 'Select a city');
+    distanceValue.id = 'pickup-distance-value';
+    pickupDistanceValue.append(distanceTitle, distanceValue);
+    const pickupDistanceCharge = tourSetuCreateElement('div');
+    const chargeTitle = tourSetuCreateElement('b', 'Pickup distance charge');
+    const chargeValue = tourSetuCreateElement('div', '₹0');
+    chargeValue.id = 'pickup-distance-charge';
+    pickupDistanceCharge.append(chargeTitle, chargeValue);
+    pickupDistanceSummary.append(pickupDistanceValue, pickupDistanceCharge);
     const pickupLabel = tourSetuCreateElement('label', '📍 EXACT PICKUP LOCATION / LANDMARK');
     pickupLabel.setAttribute('for', 'cust-pickup-location');
     tourSetuSetStyles(pickupLabel, 'display:block;font-size:11px;color:#636e72;font-weight:800;margin-bottom:6px;');
@@ -5220,7 +5259,7 @@ window.showPackageDetails = function(pEncoded) {
     const pickupTime = tourSetuCreateElement('select'); pickupTime.id = 'cust-pickup-time'; pickupTime.required = true;
     [['','Select preferred time'],['Flexible / Call to confirm','Flexible / Call to confirm'],['05:00 AM','05:00 AM'],['06:00 AM','06:00 AM'],['07:00 AM','07:00 AM'],['08:00 AM','08:00 AM'],['09:00 AM','09:00 AM'],['10:00 AM','10:00 AM'],['11:00 AM','11:00 AM'],['12:00 PM','12:00 PM'],['01:00 PM','01:00 PM'],['02:00 PM','02:00 PM'],['03:00 PM','03:00 PM'],['04:00 PM','04:00 PM'],['05:00 PM','05:00 PM'],['06:00 PM','06:00 PM'],['07:00 PM','07:00 PM'],['08:00 PM','08:00 PM'],['09:00 PM','09:00 PM'],['10:00 PM','10:00 PM']].forEach(([value,label]) => { const option = tourSetuCreateElement('option', label); option.value = value; pickupTime.appendChild(option); });
     tourSetuSetStyles(pickupTime, 'width:100%;padding:12px;border:1px solid #dfe6e9;border-radius:9px;box-sizing:border-box;min-height:46px;background:#fff;color:#2d3436;font:inherit;font-size:14px;');
-    pickupWrap.append(pickupLabel, pickupLocation, pickupTimeLabel, pickupTime);
+    pickupWrap.append(pickupCityLabel, pickupCity, pickupDistanceSummary, pickupLabel, pickupLocation, pickupTimeLabel, pickupTime);
     contact.appendChild(pickupWrap);
 
     const phoneWrap = tourSetuCreateElement('div');
@@ -5337,7 +5376,7 @@ window.showPackageDetails = function(pEncoded) {
     modal.style.display = 'flex';
     modal.setAttribute('aria-hidden', 'false');
 
-    city.addEventListener('change', function() {
+    pickupCity.addEventListener('change', function() {
         void window.updatePickupDistancePreview();
     });
 
@@ -5373,6 +5412,7 @@ window.updateLivePrice = function() {
         const qtyInput = document.getElementById('qty-' + checkbox.dataset.id);
         base += rate * Math.max(1, Number.parseInt(qtyInput?.value, 10) || 1);
     });
+    base += Math.max(0, Number(window.currentPickupDistanceCharge) || 0);
     const commission = Math.round(base * 0.15 * 100) / 100, total = base + commission;
     const money = value => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const baseEl = document.getElementById('live-base-display');
