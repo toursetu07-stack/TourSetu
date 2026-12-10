@@ -376,7 +376,7 @@ async function main() {
       .replace(/(\d+)\s*x\s*vehicle_id\s*:\s*[A-Za-z0-9_-]+/gi, "$1× Vehicle")
       .replace(/vehicle_id\s*:\s*[A-Za-z0-9_-]+/gi, "Vehicle")
       .trim();
-    return String(row.package_title || cleanSelected || row.package_id || "Agency package");
+    return [String(row.package_title || "Agency package"), cleanSelected].filter(Boolean).join(" · ");
   }
 
   async function utrDecisionEmail(table: string, row: Record<string, unknown>, oldRow: Record<string, unknown>) {
