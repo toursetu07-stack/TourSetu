@@ -36,7 +36,7 @@ function pathsFrom(bucket: string, value: unknown, out: Set<string>) {
         const path = decodeURIComponent(tail.slice(2).join("/").split("?")[0]);
         if (path) out.add(path);
       }
-    } else {
+    } else if (!/^https?:\/\//i.test(raw)) {
       const prefix = bucket + "/";
       out.add(raw.startsWith(prefix) ? raw.slice(prefix.length) : raw.replace(/^\/+/, ""));
     }
