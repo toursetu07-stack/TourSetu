@@ -199,7 +199,7 @@ function editVehicle(v){
  ['vehicle-rc','vehicle-permit','vehicle-insurance','vehicle-fitness','vehicle-puc','vehicle-photo'].forEach(id=>{$(id).value='';});
  $('vehicle-edit-note').textContent='Existing uploaded documents/photos will be kept unless you choose replacement files.';
  $('vehicle-edit-files').textContent='Saved vehicle documents remain attached. Upload a replacement only if you want to update a document.';
- const preview=$('vehicle-edit-photo');preview.classList.add('driver-hidden');if(v.vehicle_photo_path){const u=db.storage.from('driver-vehicle-photos').getPublicUrl(v.vehicle_photo_path).data?.publicUrl;if(u){preview.src=u;preview.classList.remove('driver-hidden');}}
+ const preview=$('vehicle-edit-photo');preview.classList.add('driver-hidden');preview.removeAttribute('src');const savedPhotoPath=String(v.vehicle_photo_path||'').trim();const rejectedSavedPhoto=/(49dbfc86-5791-467a-a2d3-b321f4da9381|seminar|classroom|training|conference|lecture|workshop)/i.test(savedPhotoPath);if(savedPhotoPath&&!rejectedSavedPhoto&&/\.(jpe?g|png|webp)(?:$|[?#])/i.test(savedPhotoPath)){const u=db.storage.from('driver-vehicle-photos').getPublicUrl(savedPhotoPath).data?.publicUrl;if(u){preview.src=u;preview.classList.remove('driver-hidden');}}
  $('vehicle-form-title').textContent='Edit vehicle';
  $('save-vehicle').textContent='Save Vehicle Changes';
  $('vehicle-card').classList.remove('driver-hidden');
