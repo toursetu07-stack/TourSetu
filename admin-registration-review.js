@@ -39,7 +39,7 @@
     return '<a class="reg-photo" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(href)+'" alt="'+esc(label)+'"></a>';
   }
   async function buildCard(type,row,profile,extra){
-    const id=type==='agency'?row.id:type==='hotel'?row.id:row.user_id;
+    const id=row.user_id;
     const state=String(row.status||profile?.approval_status||'pending').toLowerCase();
     const name=type==='agency'?(profile?.company_name||extra?.agency?.business_name||'Agency'):type==='hotel'?(extra?.hotel?.hotel_name||profile?.hotel_name||profile?.company_name||'Hotel'):row.full_name||'Driver';
     const phone=row.phone||profile?.phone||extra?.hotel?.owner_phone||'';
@@ -70,7 +70,7 @@
     }
     const canReview=state!=='approved'&&state!=='denied';
     const driverDocsComplete=type!=='driver'||['id_document_path','pan_document_path','licence_front_path','licence_back_path','police_verification_path','bank_proof_path','car_rc_url','car_insurance_url','car_front_photo_url','car_back_photo_url','car_number_plate_photo_url'].every(k=>!!row[k]);
-    return '<article class="reg-card" data-type="'+type+'" data-status="'+esc(state)+'" data-search="'+esc([name,phone,email,id,detail.map(x=>x[1]).join(' ')].join(' ').toLowerCase())+'"><header><div><span class="reg-kind">'+pretty(type==='driver'?'Independent taxi / driver':type)+'</span><h3>'+esc(name)+'</h3><small>'+esc(email||phone||id)+'</small></div><span class="reg-status '+esc(state)+'">'+esc(statusText(state))+'</span></header><div class="reg-fields">'+fields(detail)+'</div>'+(photos.length?'<h4>Property / vehicle photos</h4><div class="reg-photos">'+photos.join('')+'</div>':'')+'<h4>Registration documents</h4><div class="reg-docs">'+(docs.length?docs.join(''):'<span class="reg-doc-missing">No uploaded documents found for this record.</span>')+'</div>'+(canReview?'<div class="reg-actions"><button class="primary" data-reg-action="approved" data-kind="'+type+'" data-id="'+esc(id)+'" '+(driverDocsComplete?'':'disabled title="All 11 driver documents must be uploaded before approval"')+'>Approve & unhide</button><button class="danger" data-reg-action="denied" data-kind="'+type+'" data-id="'+esc(id)+'">'+(type==='driver'?'Deny & delete account':'Deny / keep hidden')+'</button></div>':'')+'</article>';
+    return '<article class="reg-card" data-user-id="'+esc(id)+'" data-type="'+type+'" data-status="'+esc(state)+'" data-search="'+esc([name,phone,email,id,detail.map(x=>x[1]).join(' ')].join(' ').toLowerCase())+'"><header><div><span class="reg-kind">'+pretty(type==='driver'?'Independent taxi / driver':type)+'</span><h3>'+esc(name)+'</h3><small>'+esc(email||phone||id)+'</small></div><span class="reg-status '+esc(state)+'">'+esc(statusText(state))+'</span></header><div class="reg-fields">'+fields(detail)+'</div>'+(photos.length?'<h4>Property / vehicle photos</h4><div class="reg-photos">'+photos.join('')+'</div>':'')+'<h4>Registration documents</h4><div class="reg-docs">'+(docs.length?docs.join(''):'<span class="reg-doc-missing">No uploaded documents found for this record.</span>')+'</div>'+(canReview?'<div class="reg-actions"><button class="primary" data-reg-action="approved" data-kind="'+type+'" data-id="'+esc(id)+'" '+(driverDocsComplete?'':'disabled title="All 11 driver documents must be uploaded before approval"')+'>Approve & unhide</button><button class="danger" data-reg-action="denied" data-kind="'+type+'" data-id="'+esc(id)+'">Deny & permanently delete</button></div>':'')+'</article>';
   }
   async function load(){
     const root=$('registration-review-list');root.innerHTML='<p>Loading registrations and private document previews…</p>';
@@ -118,25 +118,36 @@
     $('registration-review-count').textContent=shown+' shown';
   }
   async function decide(button){
-    const kind=button.dataset.kind,id=button.dataset.id,decision=button.dataset.regAction;
-    const note=decision==='denied'?(window.prompt('Optional reason for denial:','')??null):'';
-    if(note===null)return;
-    if(!window.confirm(decision==='approved'?(kind==='driver'?'Approve and unhide this driver account and activate its vehicle listings?':'Approve and unhide this '+kind+' registration?'):kind==='driver'?'PERMANENTLY DELETE this driver account? This removes the Auth user, driver profile, vehicle listings and all uploaded driver documents. This cannot be undone.':'Deny and keep this '+kind+' account hidden?'))return;
+    const kind=button.dataset.kind,id=button.dataset.id,registrationId=records.find(item=>item.type===kind&&item.row.user_id===id)?.row.id||id,decision=button.dataset.regAction;
+    const prompt=decision==='approved'?(kind==='driver'?'Approve and unhide this driver account and activate its vehicle listings?':'Approve and unhide this '+kind+' registration?'):'PERMANENTLY DELETE this '+(kind==='driver'?'independent driver':kind)+' account? This removes the partner registration, associated listings, KYC files and Supabase Auth user. Existing booking/payment history is protected. This cannot be undone.';
+    if(!window.confirm(prompt))return;
     button.disabled=true;
-    let result;
     const {data:authData,error:authError}=await db.auth.getUser();
     if(authError||!authData?.user?.id){$('registration-review-status').textContent='Admin session expired. Sign in again.';button.disabled=false;return;}
-    if(kind==='agency'){const {data,error}=await db.from('agency_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
-    else if(kind==='hotel'){const {data,error}=await db.from('hotel_verification_requests').update({status:decision,denial_reason:note||null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};}
-    else if(decision==='denied'){
-      const {data,error}=await db.functions.invoke('admin-delete-driver',{body:{driverUserId:id,denialReason:note||null}});result={data,error:error||(!data?.success?new Error(data?.error||'Driver account deletion was not confirmed'):null)};
+    let result;
+    if(decision==='denied'){
+      const {data,error}=await db.functions.invoke('admin-delete-partner',{body:{partnerType:kind,partnerUserId:id}});
+      let detail=data?.error||error?.message||'Partner deletion was not confirmed by the server.';
+      if(error?.context?.json){try{const body=await error.context.json();if(body?.error)detail=body.error;}catch(_){}}
+      result={data,error:error||(!data?.success?new Error(detail):null)};
+    }else if(kind==='agency'){
+      const {data,error}=await db.from('agency_verification_requests').update({status:'approved',denial_reason:null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',registrationId).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};
+    }else if(kind==='hotel'){
+      const {data,error}=await db.from('hotel_verification_requests').update({status:'approved',denial_reason:null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString()}).eq('id',registrationId).select('id').maybeSingle();result={data,error:error||(!data?new Error('Registration not found or update not authorized'):null)};
     }else{
       const {data,error}=await db.from('driver_profiles').update({status:'approved',denial_reason:null,reviewed_by:authData.user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('user_id',id).select('user_id,status').maybeSingle();
       if(error||!data?.user_id)result={data,error:error||new Error('Driver registration not found or update not authorized')};
       else{const {data:vehicles,error:vehiclesError}=await db.from('driver_vehicles').select('id,status').eq('driver_id',id);const inactive=(vehicles||[]).filter(v=>v.status!=='active');result={data,error:vehiclesError||(inactive.length?new Error('Approval saved but one or more vehicle listings are not active. Please retry or inspect the approval trigger.'):null)};}
     }
-    if(result?.error){$('registration-review-status').textContent='Could not save decision: '+result.error.message;button.disabled=false;return;}
-    $('registration-review-status').textContent=kind==='driver'&&decision==='denied'?'Driver account and uploaded documents permanently deleted.':kind==='driver'?'Driver registration approved and vehicle listings activated in the database.':kind+' registration marked '+decision+'.';
+    if(result?.error){$('registration-review-status').textContent='Could not '+(decision==='denied'?'permanently delete':'save approval')+': '+result.error.message;button.disabled=false;return;}
+    if(decision==='denied'){
+      const card=button.closest('.reg-card');if(card)card.remove();
+      records=records.filter(item=>item.row.user_id!==id);applyFilters();
+      $('registration-review-status').textContent=kind+' registration, partner records, uploaded files and Supabase Auth account permanently deleted.';
+      try{await load();}catch(refreshError){$('registration-review-status').textContent+=' Dashboard refresh failed: '+refreshError.message;}
+      return;
+    }
+    $('registration-review-status').textContent=kind==='driver'?'Driver registration approved and vehicle listings activated in the database.':kind+' registration approved.';
     await load();
   }
   document.addEventListener('click',e=>{const b=e.target instanceof Element?e.target.closest('[data-reg-action]'):null;if(b&&!b.disabled)void decide(b);});
