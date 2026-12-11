@@ -24,7 +24,12 @@ function assertNoError(label: string, result: { error: { message: string } | nul
   if (result.error) fail(label, result.error);
 }
 function pathsFrom(bucket: string, value: unknown, out: Set<string>) {
-  const values = Array.isArray(value) ? value : [value];
+  const values: unknown[] = [];
+  const flatten = (item: unknown) => {
+    if (Array.isArray(item)) item.forEach(flatten);
+    else values.push(item);
+  };
+  flatten(value);
   for (const item of values) {
     if (typeof item !== "string" || !item.trim()) continue;
     const raw = item.trim();
@@ -161,25 +166,37 @@ Deno.serve(async (req: Request) => {
       const { data: hotels, error: hotelError } = await admin.from("hotels").select("*").eq("owner_id", partnerUserId);
       if (hotelError) fail("Could not load hotel profile", hotelError);
       const hotelIds = (hotels || []).map((x: { hotel_id: string }) => x.hotel_id);
-      const { data: legacyBookings, error: legacyError } = hotelIds.length
-        ? await admin.from("bookings").select("id").in("hotel_id", hotelIds).limit(1)
-        : { data: [], error: null };
-      if (legacyError) fail("Could not check hotel booking history", legacyError);
       const { data: roomRows, error: roomError } = hotelIds.length
         ? await admin.from("room_categories").select("id").in("hotel_id", hotelIds)
         : { data: [], error: null };
       if (roomError) fail("Could not load hotel room categories", roomError);
       const roomIds = (roomRows || []).map((x: { id: string }) => x.id);
+      const { data: legacyBookings, error: legacyError } = hotelIds.length
+        ? await admin.from("bookings").select("id").in("hotel_id", hotelIds).limit(1)
+        : { data: [], error: null };
+      if (legacyError) fail("Could not check hotel booking history", legacyError);
+      const { data: packageBookings, error: packageBookingError } = roomIds.length
+        ? await admin.from("bookings").select("id").in("room_category_id", roomIds).limit(1)
+        : { data: [], error: null };
+      if (packageBookingError) fail("Could not check legacy room booking history", packageBookingError);
       const { data: hotelBookings, error: hotelBookingError } = roomIds.length
         ? await admin.from("hotel_bookings").select("id").in("room_category_id", roomIds).limit(1)
         : { data: [], error: null };
       if (hotelBookingError) fail("Could not check hotel booking history", hotelBookingError);
-      if (legacyBookings?.length || hotelBookings?.length) return response({ error: linkedBookingError }, 409, origin);
+      if (legacyBookings?.length || packageBookings?.length || hotelBookings?.length) return response({ error: linkedBookingError }, 409, origin);
+      const { data: roomPhotoRows, error: roomPhotoError } = hotelIds.length
+        ? await admin.from("rooms").select("room_photos_urls").in("hotel_id", hotelIds)
+        : { data: [], error: null };
+      if (roomPhotoError) fail("Could not load hotel room photo paths", roomPhotoError);
       const row = requestRows?.[0] || {};
       addPaths("hotel-verification-documents", [row.uttarakhand_tourism_utbm_registration_path, row.trade_license_local_authority_license_path, row.gst_certificate_msme_udyam_path, row.fire_safety_noc_path, row.police_noc_path]);
       for (const hotel of hotels || []) {
         addPaths("hotel-images", [hotel.hotel_photos, hotel.parking_photos, hotel.front_pictures_urls, hotel.room_image]);
         addPaths("hotel-media", [hotel.hotel_photos, hotel.parking_photos, hotel.front_pictures_urls, hotel.room_image]);
+      }
+      for (const room of roomPhotoRows || []) {
+        addPaths("hotel-images", [room.room_photos_urls]);
+        addPaths("hotel-media", [room.room_photos_urls]);
       }
       bucketFolders.push(["hotel-verification-documents", partnerUserId], ["hotel-images", partnerUserId], ["hotel-media", partnerUserId]);
     } else {
