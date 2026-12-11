@@ -117,7 +117,8 @@ Deno.serve(async (req: Request) => {
     if (targetAdmin) return response({ error: "An administrator account cannot be deleted through partner registration review" }, 403, origin);
 
     const { data: targetAuth, error: targetAuthError } = await admin.auth.admin.getUserById(partnerUserId);
-    if (targetAuthError || !targetAuth.user) return response({ error: "Partner Auth account was not found; no deletion was performed" }, 404, origin);
+    const authAlreadyDeleted = !targetAuth?.user && (targetAuthError as { status?: number } | null)?.status === 404;
+    if (targetAuthError && !authAlreadyDeleted) fail("Could not verify partner Auth account", targetAuthError);
 
     const requestTable = partnerType === "agency" ? "agency_verification_requests"
       : partnerType === "hotel" ? "hotel_verification_requests" : "driver_profiles";
@@ -125,6 +126,7 @@ Deno.serve(async (req: Request) => {
     const { data: requestRows, error: requestError } = await admin.from(requestTable).select("*")
       .eq(requestColumn, partnerUserId).limit(5);
     if (requestError) fail("Could not load the partner registration record", requestError);
+    if (!targetAuth?.user && !requestRows?.length) return response({ error: "Partner Auth account and registration record were not found; no deletion was performed" }, 404, origin);
     if (requestRows?.some((row: Record<string, unknown>) => String(row.status || "").toLowerCase() === "approved")) {
       return response({ error: "This partner is already approved. Permanent deletion is restricted to pending or submitted registrations." }, 409, origin);
     }
@@ -237,8 +239,6 @@ Deno.serve(async (req: Request) => {
       await deleteBy(admin, "hotel_terms_acceptances", "user_id", partnerUserId);
     } else {
       await deleteBy(admin, "driver_legal_acceptances", "driver_id", partnerUserId);
-      assertNoError("Could not delete driver profile, vehicle listings and dependent driver rows",
-        await admin.from("driver_profiles").delete().eq("user_id", partnerUserId));
     }
 
     // Remove account-scoped notification and referral metadata; booking and payout ledgers are protected above.
@@ -252,8 +252,12 @@ Deno.serve(async (req: Request) => {
     await deleteBy(admin, "referral_login_events", "referred_user_id", partnerUserId);
     await deleteBy(admin, "referral_visits", "referrer_user_id", partnerUserId);
 
-    const { error: authDeleteError } = await admin.auth.admin.deleteUser(partnerUserId);
-    if (authDeleteError) fail("Partner database rows and uploaded files were removed, but Supabase Auth deletion failed; retry this Deny action", authDeleteError);
+    if (!authAlreadyDeleted) {
+      const { error: authDeleteError } = await admin.auth.admin.deleteUser(partnerUserId);
+      if (authDeleteError && (authDeleteError as { status?: number }).status !== 404) {
+        fail("Partner listings and uploaded files were removed, but Supabase Auth deletion failed; retry this Deny action", authDeleteError);
+      }
+    }
 
     // The Auth account is gone. Finish deleting review/profile rows left outside FK cascades.
     if (partnerType === "agency") await deleteBy(admin, "agency_verification_requests", "user_id", partnerUserId);
