@@ -15668,6 +15668,14 @@ window.renderAgencyHotelBookingRequests = async function () {
 
       
 
+function isAllowedTaxiVehiclePhotoReference(value) {
+    let reference = String(value || '').trim();
+    if (!reference) return false;
+    try { reference = decodeURIComponent(reference); } catch (_) { return false; }
+    if (/(49dbfc86-5791-467a-a2d3-b321f4da9381|seminar|classroom|training|conference|lecture|workshop|non[-_ ]?vehicle|auditorium|presentation|identity[-_ ]?proof|id[-_ ]?proof|pan[-_ ]?card|insurance[-_ ]?document|permit[-_ ]?document|fitness[-_ ]?document|puc[-_ ]?document|registration[-_ ]?document|rc[-_ ]?document)/i.test(reference)) return false;
+    return /\.(jpe?g|png|webp)(?:$|[?#])/i.test(reference);
+}
+
 /* =========================================================================
    INDEPENDENT TAXI MARKETPLACE — public safe view + driver/customer sync
    ========================================================================= */
@@ -15719,8 +15727,7 @@ window.loadCustomerTaxiListings = async function(cityFilter='', destinationFilte
             media.className='marketplace-card-media marketplace-package-media taxi-marketplace-media';
             media.setAttribute('aria-label',(v.vehicle_type||'Taxi')+' vehicle photo');
             const vehiclePhotoPath=String(v.vehicle_photo_path||'').trim();
-            const rejectedPhoto=/(49dbfc86-5791-467a-a2d3-b321f4da9381|seminar|classroom|training|conference|lecture|workshop)/i.test(vehiclePhotoPath);
-            const validVehiclePhoto=!!vehiclePhotoPath&&!rejectedPhoto&&/\.(jpe?g|png|webp)(?:$|[?#])/i.test(vehiclePhotoPath);
+            const validVehiclePhoto=isAllowedTaxiVehiclePhotoReference(vehiclePhotoPath);
             if(validVehiclePhoto){
                 const {data:photo}=getClient().storage.from('driver-vehicle-photos').getPublicUrl(v.vehicle_photo_path);
                 if(photo?.publicUrl){
