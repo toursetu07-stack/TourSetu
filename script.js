@@ -102,6 +102,74 @@ function getCityProximityScore(state, selectedCity, operatorCity) {
     return stateIndex >= 0 ? 100 + stateIndex : 1000;
 }
 
+
+// Keep city and destination option ordering stable across initial renders and
+// async DOM updates. Empty-value placeholders always remain first.
+function sortTourSetuLocationSelect(select) {
+    if (!(select instanceof HTMLSelectElement)) return;
+    const selectedValue = select.value;
+    const options = [...select.options];
+    const placeholders = options.filter(option => !String(option.value || '').trim());
+    const values = options.filter(option => String(option.value || '').trim());
+    values.sort((a, b) => String(a.textContent || a.value).trim().localeCompare(
+        String(b.textContent || b.value).trim(), undefined, { sensitivity: 'base' }
+    ));
+    const sorted = [...placeholders, ...values];
+    if (sorted.some((option, index) => options[index] !== option)) {
+        sorted.forEach(option => select.appendChild(option));
+    }
+    if (selectedValue && [...select.options].some(option => option.value === selectedValue)) {
+        select.value = selectedValue;
+    }
+}
+
+function isTourSetuLocationSelect(select) {
+    if (!select) return false;
+    if (['search-start', 'search-dest', 'p-city', 'cust-city', 'h-city'].includes(select.id)) return true;
+    const label = select.id ? document.querySelector('label[for="' + CSS.escape(select.id) + '"]') : null;
+    const labelText = String(label?.textContent || '').trim().toUpperCase();
+    if (labelText.includes('CITY') || labelText.includes('DESTINATION')) return true;
+    const parentText = String(select.parentElement?.textContent || '').trim().slice(0, 100).toUpperCase();
+    return parentText.includes('SELECT CITY') || parentText.includes('TOUR DESTINATION');
+}
+
+window.sortTourSetuLocationDropdowns = function(root = document) {
+    const selects = [];
+    if (root instanceof HTMLSelectElement && isTourSetuLocationSelect(root)) selects.push(root);
+    root.querySelectorAll?.('select').forEach(select => {
+        if (isTourSetuLocationSelect(select)) selects.push(select);
+    });
+    selects.forEach(sortTourSetuLocationSelect);
+};
+
+function installTourSetuLocationDropdownObserver() {
+    if (window.__tourSetuLocationDropdownObserverInstalled || !document.documentElement) return;
+    window.__tourSetuLocationDropdownObserverInstalled = true;
+    window.sortTourSetuLocationDropdowns(document);
+    const observer = new MutationObserver(records => {
+        const touched = new Set();
+        records.forEach(record => {
+            const target = record.target instanceof HTMLSelectElement
+                ? record.target
+                : record.target.parentElement?.closest?.('select');
+            if (target && isTourSetuLocationSelect(target)) touched.add(target);
+            record.addedNodes?.forEach(node => {
+                if (node instanceof HTMLSelectElement && isTourSetuLocationSelect(node)) touched.add(node);
+                node.querySelectorAll?.('select').forEach(select => {
+                    if (isTourSetuLocationSelect(select)) touched.add(select);
+                });
+            });
+        });
+        touched.forEach(sortTourSetuLocationSelect);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', installTourSetuLocationDropdownObserver, { once: true });
+} else {
+    installTourSetuLocationDropdownObserver();
+}
+
 // Agency package city population is defined with the package form below.
 /* =========================================
    2. CORE UTILITY FUNCTIONS
@@ -1933,7 +2001,7 @@ async function renderCustomerHomepage(user, options = {}) {
     // Customer search and agency package forms share the complete state/city master.
     const stateOptions = '<option value="Uttarakhand" selected>Uttarakhand</option>';
 
-    const destOptions = tourDestinations.map(d => 
+    const destOptions = [...tourDestinations].map(d => String(d).trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).map(d => 
         `<option value="${d}">${d}</option>`
     ).join('');
 
@@ -3444,18 +3512,19 @@ window.updateCityDropdown = () => {
     placeholder.selected = true;
     citySelect.appendChild(placeholder);
 
-    if (!state) return;
+    if (!state) { window.sortTourSetuLocationDropdowns?.(citySelect); return; }
 
     // Reuse the complete Uttarakhand pickup-city master list.
     const sourceCities = state === 'Uttarakhand' && Array.isArray(UTTARAKHAND_PICKUP_CITIES)
         ? UTTARAKHAND_PICKUP_CITIES
         : (locationData[state] || []);
-    [...new Set(sourceCities)].forEach(city => {
+    [...new Set(sourceCities.map(city => String(city).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).forEach(city => {
         const option = document.createElement('option');
         option.value = String(city);
         option.textContent = String(city);
         citySelect.appendChild(option);
     });
+    window.sortTourSetuLocationDropdowns?.(citySelect);
 
     // Preserve a deliberate user selection only when it still belongs to this state.
     if (previousCity && [...citySelect.options].some(option => option.value === previousCity)) {
@@ -4424,12 +4493,13 @@ window.updateCityDropdown = function() {
     placeholder.value = '';
     placeholder.textContent = selectedState ? 'Select City' : 'Select State First';
     citySelect.appendChild(placeholder);
-    window.getTourSetuCitiesForState(selectedState).forEach(city => {
+    window.getTourSetuCitiesForState(selectedState).sort((a, b) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base' })).forEach(city => {
         const option = document.createElement('option');
         option.value = city;
         option.textContent = city;
         citySelect.appendChild(option);
     });
+    window.sortTourSetuLocationDropdowns?.(citySelect);
     if (previousCity && [...citySelect.options].some(option => option.value === previousCity)) citySelect.value = previousCity;
 };
 window.currentPickupDistanceCharge = 0;
@@ -8568,7 +8638,7 @@ window.populateAgencyCities = function() {
     // Prefer the live customer selector's exact options when it is already
     // displaying the same state; otherwise use its shared source function.
     const cities = [...new Set((customerCities.length ? customerCities : masterCities)
-        .map(city => String(city).trim()).filter(Boolean))];
+        .map(city => String(city).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
     agencyCitySelect.replaceChildren();
     const placeholder = document.createElement('option');
@@ -8584,6 +8654,7 @@ window.populateAgencyCities = function() {
 
     const preserved = cities.find(city => normalizeMatchCity(city) === normalizeMatchCity(previousCity));
     agencyCitySelect.value = preserved || '';
+    window.sortTourSetuLocationDropdowns?.(agencyCitySelect);
 };
 
 // Backward-compatible handler for the existing Pickup State change binding.
