@@ -75,15 +75,6 @@ async function deleteBy(admin: ReturnType<typeof createClient>, table: string, c
   const result = await admin.from(table).delete().eq(column, value);
   assertNoError("Could not delete " + table + "." + column, result);
 }
-async function guardRows(admin: ReturnType<typeof createClient>, table: string, column: string, value: string, label: string) {
-  const { data, error } = await admin.from(table).select("id").eq(column, value).limit(1);
-  if (error) fail("Could not verify linked " + label, error);
-  if (data?.length) {
-    return response;
-  }
-  return null;
-}
-
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") {
@@ -163,8 +154,8 @@ Deno.serve(async (req: Request) => {
       const agencyProfile = await admin.from("agency_profiles").select("*").eq("id", partnerUserId).maybeSingle();
       if (agencyProfile.error) fail("Could not load agency profile", agencyProfile.error);
       const row = requestRows?.[0] || {};
-      addPaths("agency-verification-documents", Object.values(row));
-      addPaths("business-docs", [profile.business_reg_url, profile.business_license_url, profile.gst_url, ...Object.values(agencyProfile.data || {})]);
+      addPaths("agency-verification-documents", [row.gst_document_path, row.business_reg_document_path, row.utdb_registration_certificate_path, row.pan_card_path, row.aadhaar_card_path, row.cancelled_cheque_or_bank_passbook_path, row.commercial_rc_path, row.aitp_commercial_permit_path, row.vehicle_insurance_path, row.fitness_certificate_path, row.commercial_driving_license_path, row.police_verification_id_proof_path]);
+      addPaths("business-docs", [profile.business_reg_url, profile.business_license_url, profile.gst_url]);
       bucketFolders.push(["agency-verification-documents", partnerUserId], ["business-docs", partnerUserId]);
     } else if (partnerType === "hotel") {
       const { data: hotels, error: hotelError } = await admin.from("hotels").select("*").eq("owner_id", partnerUserId);
@@ -185,7 +176,7 @@ Deno.serve(async (req: Request) => {
       if (hotelBookingError) fail("Could not check hotel booking history", hotelBookingError);
       if (legacyBookings?.length || hotelBookings?.length) return response({ error: linkedBookingError }, 409, origin);
       const row = requestRows?.[0] || {};
-      addPaths("hotel-verification-documents", Object.values(row));
+      addPaths("hotel-verification-documents", [row.uttarakhand_tourism_utbm_registration_path, row.trade_license_local_authority_license_path, row.gst_certificate_msme_udyam_path, row.fire_safety_noc_path, row.police_noc_path]);
       for (const hotel of hotels || []) {
         addPaths("hotel-images", [hotel.hotel_photos, hotel.parking_photos, hotel.front_pictures_urls, hotel.room_image]);
         addPaths("hotel-media", [hotel.hotel_photos, hotel.parking_photos, hotel.front_pictures_urls, hotel.room_image]);
@@ -197,12 +188,12 @@ Deno.serve(async (req: Request) => {
       if (requestsError) fail("Could not check driver service request history", requestsError);
       if (requests?.length) return response({ error: linkedBookingError }, 409, origin);
       const row = requestRows?.[0] || {};
-      addPaths("driver-verification-documents", Object.values(row));
+      addPaths("driver-verification-documents", [row.id_document_path, row.pan_document_path, row.licence_front_path, row.licence_back_path, row.police_verification_path, row.bank_proof_path, row.car_rc_url, row.car_insurance_url]);
       addPaths("driver-vehicle-photos", [row.car_front_photo_url, row.car_back_photo_url, row.car_number_plate_photo_url]);
       const { data: vehicles, error: vehicleError } = await admin.from("driver_vehicles").select("*").eq("driver_id", partnerUserId);
       if (vehicleError) fail("Could not load driver vehicle records", vehicleError);
       for (const vehicle of vehicles || []) {
-        addPaths("driver-verification-documents", Object.values(vehicle));
+        addPaths("driver-verification-documents", [vehicle.rc_document_path, vehicle.permit_document_path, vehicle.insurance_document_path, vehicle.fitness_document_path, vehicle.puc_document_path]);
         addPaths("driver-vehicle-photos", [vehicle.vehicle_photo_path]);
       }
       bucketFolders.push(["driver-verification-documents", partnerUserId], ["driver-vehicle-photos", partnerUserId]);
