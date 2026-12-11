@@ -152,7 +152,7 @@ function closeDriverDrawer(){const d=$('driver-slide-drawer'),b=$('driver-drawer
 async function loadDriverReferralSummary(){const input=$('driver-referral-link'),stats=$('driver-referral-stats');if(!input||input.dataset.loaded==='1')return;try{const {data:code,error}=await db.rpc('get_or_create_referral_code');if(error)throw error;input.value=location.origin+'/signin.html?ref='+encodeURIComponent(String(code));input.dataset.loaded='1';const {data,error:se}=await db.rpc('get_referral_dashboard_stats');if(se)throw se;const row=Array.isArray(data)?data[0]||{}:data||{};stats.textContent='Visits: '+Number(row.referral_visits||0)+' · Logins: '+Number(row.login_events||0)+' · Referred users: '+Number(row.referred_users||0)+' · Earnings: ₹'+Number(row.referral_earnings||0).toLocaleString('en-IN');}catch(e){input.value='Referral link unavailable until referral access is enabled.';stats.textContent='Referral analytics are not available for this account yet.';console.warn('[driver referral]',e);}}
 function initDriverDrawer(){const t=$('driver-menu-open'),d=$('driver-slide-drawer'),b=$('driver-drawer-backdrop');if(!t||t.dataset.bound)return;t.dataset.bound='1';const open=()=>{d.removeAttribute('inert');d.setAttribute('aria-hidden','false');b.setAttribute('aria-hidden','false');d.classList.add('is-open');b.classList.add('is-open');document.body.classList.add('driver-drawer-locked');t.setAttribute('aria-expanded','true');$('driver-menu-close').focus();void loadDriverReferralSummary();};t.addEventListener('click',open);$('driver-menu-close').addEventListener('click',closeDriverDrawer);b.addEventListener('click',closeDriverDrawer);d.querySelectorAll('[data-driver-target]').forEach(x=>x.addEventListener('click',()=>{const id=String(x.dataset.driverTarget||'').replace(/[^a-z0-9_-]/gi,'');if(id){history.replaceState(null,'',location.pathname+location.search+'#driver-'+id);sessionStorage.setItem('toursetu_driver_location',id);}const target=$(id);closeDriverDrawer();target?.scrollIntoView({behavior:'smooth',block:'start'});}));d.querySelector('[data-driver-action="pricing"]').addEventListener('click',()=>{closeDriverDrawer();$('vehicle-card').scrollIntoView({behavior:'smooth',block:'start'});});$('driver-referral-copy').addEventListener('click',async()=>{const x=$('driver-referral-link');if(!x.value||x.value.startsWith('Referral link unavailable'))return;try{await navigator.clipboard.writeText(x.value);}catch(e){x.select();document.execCommand('copy');}$('driver-referral-stats').textContent='Referral link copied.';});$('driver-referral-share').addEventListener('click',async()=>{const url=$('driver-referral-link').value;if(!url||url.startsWith('Referral link unavailable'))return;if(navigator.share){try{await navigator.share({title:'Join TourSetu',text:'Join TourSetu using my referral link.',url});}catch(e){}}else{try{await navigator.clipboard.writeText(url);$('driver-referral-stats').textContent='Referral link copied.';}catch(e){}}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.classList.contains('is-open')){closeDriverDrawer();t.focus();}});}
 
-async function loadDashboard(user){let {data:profile,error}=await db.from('driver_profiles').select('*').eq('user_id',user.id).maybeSingle();if(error)throw error;const draft=await getDriverKycDraft(user.email||'').catch(()=>null);if(!profile||driverDocumentSpecs.some(([column])=>!profile[column])){if(draft){await completeDriverApplication(user,profile,draft);const refreshed=await db.from('driver_profiles').select('*').eq('user_id',user.id).maybeSingle();if(refreshed.error)throw refreshed.error;profile=refreshed.data;}}if(!profile){const created=await db.from('driver_profiles').upsert({user_id:user.id,full_name:user.user_metadata?.full_name||'',phone:user.user_metadata?.phone||'',email:user.email||null,status:'pending'},{onConflict:'user_id'}).select('*').single();if(created.error)throw created.error;profile=created.data;}if(!await window.TourSetuDriverLegal.ensure(user))return;await ensureInitialDriverVehicle(user,profile,draft);if(draft)await clearDriverKycDraft(user.email);currentDriverProfile=profile;initDriverDrawer();$('driver-drawer-name').textContent=profile.full_name||user.user_metadata?.full_name||'Driver';$('driver-drawer-meta').textContent=profile.email||user.email||'';$('driver-drawer-status').textContent=String(profile.status||'pending').toUpperCase();await ensureKyc(profile,user);
+async function loadDashboard(user){showDriverLoading('Loading your Driver Dashboard…');let {data:profile,error}=await db.from('driver_profiles').select('*').eq('user_id',user.id).maybeSingle();if(error)throw error;const draft=await getDriverKycDraft(user.email||'').catch(()=>null);if(!profile||driverDocumentSpecs.some(([column])=>!profile[column])){if(draft){await completeDriverApplication(user,profile,draft);const refreshed=await db.from('driver_profiles').select('*').eq('user_id',user.id).maybeSingle();if(refreshed.error)throw refreshed.error;profile=refreshed.data;}}if(!profile){const created=await db.from('driver_profiles').upsert({user_id:user.id,full_name:user.user_metadata?.full_name||'',phone:user.user_metadata?.phone||'',email:user.email||null,status:'pending'},{onConflict:'user_id'}).select('*').single();if(created.error)throw created.error;profile=created.data;}if(!await window.TourSetuDriverLegal.ensure(user))return;await ensureInitialDriverVehicle(user,profile,draft);if(draft)await clearDriverKycDraft(user.email);currentDriverProfile=profile;initDriverDrawer();$('driver-drawer-name').textContent=profile.full_name||user.user_metadata?.full_name||'Driver';$('driver-drawer-meta').textContent=profile.email||user.email||'';$('driver-drawer-status').textContent=String(profile.status||'pending').toUpperCase();await ensureKyc(profile,user);
 $('auth-card').classList.add('driver-hidden');$('dashboard').classList.remove('driver-hidden');$('vehicle-card').classList.remove('driver-hidden');$('approval-status').textContent='Application status: '+String(profile.status||'pending').toUpperCase()+(profile.denial_reason?' — '+profile.denial_reason:'')+' • Vehicle listings publish immediately; profile verification is handled separately.';$('driver-name').textContent=profile.full_name||user.user_metadata?.full_name||'Driver';$('driver-avatar').textContent=String(profile.full_name||'D').trim().charAt(0).toUpperCase();$('profile-status').textContent=String(profile.status||'pending').toUpperCase();$('profile-email').textContent=profile.email||user.email||'—';$('profile-phone').textContent=profile.phone||user.user_metadata?.phone||'—';$('verification-summary').textContent=profile.status==='approved'?'Your driver profile has been approved. Keep your documents and vehicle records up to date.':profile.status==='rejected'?'Your application needs attention. Review the rejection reason above and contact TourSetu support.' :'Your application is under review. Your saved vehicle listings can already be discovered by customers.';$('today-label').textContent=new Intl.DateTimeFormat('en-IN',{dateStyle:'full'}).format(new Date());await loadVehicles(user.id);await loadRequests(user.id);
 const savedDriverHash=String(location.hash||'').match(/^#driver-(.+)$/i)?.[1]||sessionStorage.getItem('toursetu_driver_location');
 if(savedDriverHash){setTimeout(()=>$(savedDriverHash)?.scrollIntoView({behavior:'instant',block:'start'}),100);}
@@ -311,11 +311,24 @@ document.querySelectorAll('.back-link[href="/signin"],[data-driver-signout]').fo
   link.addEventListener('click',event=>{event.preventDefault();void returnToTourSetuSignIn();});
 });
 $('logout').addEventListener('click',async()=>{await returnToTourSetuSignIn();});
+function showDriverLoading(message){
+  $('dashboard')?.classList.add('driver-hidden');$('vehicle-card')?.classList.add('driver-hidden');$('auth-card')?.classList.add('driver-hidden');
+  const loading=$('driver-auth-loading');if(loading){loading.classList.remove('driver-hidden');const status=$('driver-auth-loading-message');if(status)status.textContent=message||'Checking your secure driver account…';}
+}
 function showDriverRegistration(message){
-  $('dashboard').classList.add('driver-hidden');$('vehicle-card').classList.add('driver-hidden');$('auth-card').classList.remove('driver-hidden');setMode();
+  $('dashboard').classList.add('driver-hidden');$('vehicle-card').classList.add('driver-hidden');$('driver-auth-loading')?.classList.add('driver-hidden');$('auth-card').classList.remove('driver-hidden');setMode();
   if(message)msg('auth-message',message);
 }
+async function isExistingDriverAccount(user){
+  const {data:driverProfile,error:driverError}=await db.from('driver_profiles').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(driverError)throw driverError;
+  if(driverProfile?.user_id)return true;
+  const {data:accountProfile,error:profileError}=await db.from('profiles').select('role').eq('id',user.id).maybeSingle();
+  if(profileError)throw profileError;
+  return String(accountProfile?.role||user.app_metadata?.role||user.user_metadata?.role||'').toLowerCase()==='driver';
+}
 async function initializeDriverPortal(){
+ showDriverLoading('Checking your secure driver account…');
  try{
   // Supabase normally consumes PKCE codes during client initialization. Explicitly
   // recover a code only if auto-detection has not already established a session.
@@ -331,6 +344,8 @@ async function initializeDriverPortal(){
   }
   const user=data?.session?.user;
   if(user){
+   const isDriver=await isExistingDriverAccount(user);
+   if(!isDriver){showDriverRegistration('This account does not have a driver application yet. Register your independent driver account below.');return;}
    // Email-confirmation returns have no prior authenticated signup callback;
    // record the already-required registration consent before opening the dashboard.
    const draft=await getDriverKycDraft(user.email||'').catch(()=>null);
@@ -351,8 +366,8 @@ async function initializeDriverPortal(){
   });
   window.addEventListener('pageshow',async(event)=>{if(!event.persisted)return;try{const {data:sessionState}=await db.auth.getSession();if(!sessionState?.session)location.replace('/signin');}catch(_){location.replace('/signin');}});
  }catch(e){
-  console.error('[TourSetu driver portal] session initialization failed',e);
-  showDriverRegistration('Unable to complete secure sign-in: '+errorText(e));
+  console.error('[TourSetu driver portal] session/profile initialization failed',e);
+  showDriverLoading('We could not verify your driver account. Please refresh or return to sign in. '+errorText(e));
  }
 }
 void initializeDriverPortal();
