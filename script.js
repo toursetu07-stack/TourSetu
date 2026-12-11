@@ -77,7 +77,7 @@ function renderNearbyFallbackNotice(container, selectedCity) {
     notice.className = 'toursetu-nearby-fallback-notice';
     notice.setAttribute('role', 'status');
     notice.style.cssText = 'grid-column:1/-1;padding:13px 16px;margin:0 0 14px;background:#eef6ff;border:1px solid #cfe2ff;border-radius:12px;color:#24476b;font-size:13px;line-height:1.5;';
-    notice.textContent = 'No direct listings found in ' + String(selectedCity) + '. Showing nearest available options from nearby cities.';
+    notice.textContent = 'No exact listings in ' + String(selectedCity) + ' yet — showing available options from nearby cities.';
     container.prepend(notice);
 }
 
@@ -101,6 +101,30 @@ function getCityProximityScore(state, selectedCity, operatorCity) {
     const stateIndex = stateCities.findIndex(city => normalizeMatchCity(city) === operator);
     return stateIndex >= 0 ? 100 + stateIndex : 1000;
 }
+
+// Match destinations across legacy and newer listing shapes without relying on
+// exact spelling, capitalization, punctuation, or whether values are arrays.
+function flattenTourSetuSearchValues(value) {
+    if (Array.isArray(value)) return value.flatMap(flattenTourSetuSearchValues);
+    if (value && typeof value === 'object') {
+        return Object.values(value).flatMap(flattenTourSetuSearchValues);
+    }
+    return value == null ? [] : [String(value)];
+}
+
+function tourSetuDestinationMatches(listing, selectedDestination, fields) {
+    const target = normalizeMatchCity(selectedDestination);
+    if (!target) return true;
+    const values = fields.flatMap(field => flattenTourSetuSearchValues(listing?.[field]));
+    return values.some(value => {
+        const candidate = normalizeMatchCity(value);
+        if (!candidate) return false;
+        return candidate === target ||
+            (target.length >= 4 && candidate.includes(target)) ||
+            (candidate.length >= 4 && target.includes(candidate));
+    });
+}
+
 
 
 // Keep city and destination option ordering stable across initial renders and
@@ -4851,16 +4875,14 @@ window.searchMatchedAgencies = async function() {
     if (!start) {
         if (searchButton) { searchButton.disabled = true; searchButton.textContent = 'SEARCHING...'; }
         try {
-            const result = await getClient().from('packages').select('*').limit(12);
+            const result = await getClient().from('packages').select('*');
             if (requestId !== customerOperatorSearchRequestId) return;
             if (result.error) throw result.error;
             let packages = Array.isArray(result.data) ? result.data : [];
             if (dest) {
-                const normalizedDestination = normalizeMatchCity(dest);
-                packages = packages.filter(p => {
-                    const destinations = Array.isArray(p?.destination) ? p.destination : [p?.destination];
-                    return destinations.some(value => normalizeMatchCity(value) === normalizedDestination);
-                });
+                packages = packages.filter(p => tourSetuDestinationMatches(
+                    p, dest, ['destination', 'destinations', 'to', 'tour_destination', 'title']
+                ));
             }
             renderPackageCards(packages, false);
         } catch (error) {
@@ -4898,12 +4920,10 @@ window.searchMatchedAgencies = async function() {
         let packages = Array.isArray(result.data) ? result.data : [];
 
         if (dest) {
-            const normalizedDestination = normalizeMatchCity(dest);
             packages = packages.filter(function(p) {
-                const destinations = Array.isArray(p?.destination) ? p.destination : [p?.destination];
-                return destinations.some(function(value) {
-                    return normalizeMatchCity(value) === normalizedDestination;
-                });
+                return tourSetuDestinationMatches(
+                    p, dest, ['destination', 'destinations', 'to', 'tour_destination', 'title']
+                );
             });
         }
 
@@ -15770,10 +15790,9 @@ window.loadCustomerTaxiListings = async function(cityFilter='', destinationFilte
         const city=String(cityFilter||'').trim();
         const state=String(stateFilter||'').trim() || getCityState(city);
         const destination=String(destinationFilter||'').trim();
-        if(destination)rows=rows.filter(v=>{
-            const saved=Array.isArray(v.tour_destination)?v.tour_destination:[v.tour_destination].filter(Boolean);
-            return saved.some(item=>normalizeMatchCity(item)===normalizeMatchCity(destination));
-        });
+        if(destination)rows=rows.filter(v=>tourSetuDestinationMatches(
+            v, destination, ['routes', 'destinations', 'covered_temples', 'tour_destination', 'destination', 'to']
+        ));
         let usedNearbyFallback=false;
         if(city){
             const exact=rows.filter(v=>normalizeMatchCity(v.starting_location||'')===normalizeMatchCity(city) && (!state || getCityState(v.starting_location||'')===state));
