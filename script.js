@@ -109,8 +109,13 @@ function sortTourSetuLocationSelect(select) {
     if (!(select instanceof HTMLSelectElement)) return;
     const selectedValue = select.value;
     const options = [...select.options];
-    const placeholders = options.filter(option => !String(option.value || '').trim());
-    const values = options.filter(option => String(option.value || '').trim());
+    const isPlaceholder = option => {
+        const value = String(option.value || '').trim();
+        const label = String(option.textContent || '').trim();
+        return !value || /^(select|all)\\s+(city|cities|destination|destinations)\\b/i.test(label);
+    };
+    const placeholders = options.filter(isPlaceholder);
+    const values = options.filter(option => !isPlaceholder(option));
     values.sort((a, b) => String(a.textContent || a.value).trim().localeCompare(
         String(b.textContent || b.value).trim(), undefined, { sensitivity: 'base' }
     ));
