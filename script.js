@@ -15718,7 +15718,10 @@ window.loadCustomerTaxiListings = async function(cityFilter='', destinationFilte
             const media=document.createElement('div');
             media.className='marketplace-card-media marketplace-package-media taxi-marketplace-media';
             media.setAttribute('aria-label',(v.vehicle_type||'Taxi')+' vehicle photo');
-            if(v.vehicle_photo_path){
+            const vehiclePhotoPath=String(v.vehicle_photo_path||'').trim();
+            const rejectedPhoto=/(49dbfc86-5791-467a-a2d3-b321f4da9381|seminar|classroom|training|conference|lecture|workshop)/i.test(vehiclePhotoPath);
+            const validVehiclePhoto=!!vehiclePhotoPath&&!rejectedPhoto&&/\.(jpe?g|png|webp)(?:$|[?#])/i.test(vehiclePhotoPath);
+            if(validVehiclePhoto){
                 const {data:photo}=getClient().storage.from('driver-vehicle-photos').getPublicUrl(v.vehicle_photo_path);
                 if(photo?.publicUrl){
                     const img=document.createElement('img');
@@ -15728,7 +15731,7 @@ window.loadCustomerTaxiListings = async function(cityFilter='', destinationFilte
                     media.appendChild(img);
                 }
             }
-            if(!media.childElementCount){const fallback=document.createElement('span');fallback.textContent='🚕';fallback.setAttribute('aria-hidden','true');media.appendChild(fallback);}
+            if(!media.childElementCount){media.classList.add('taxi-no-photo');const fallback=document.createElement('span');fallback.textContent='🚕';fallback.setAttribute('aria-hidden','true');media.appendChild(fallback);}
             const content=document.createElement('div');
             content.className='marketplace-card-content taxi-marketplace-content';
             content.style.cssText='padding:22px;display:flex;flex-direction:column;flex:1;';
