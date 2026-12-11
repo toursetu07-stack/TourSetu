@@ -112,7 +112,7 @@ function sortTourSetuLocationSelect(select) {
     const isPlaceholder = option => {
         const value = String(option.value || '').trim();
         const label = String(option.textContent || '').trim();
-        return !value || /^(select|all)\\s+(city|cities|destination|destinations)\\b/i.test(label);
+        return !value || /^(select|all)\s+(city|cities|destination|destinations)\b/i.test(label);
     };
     const placeholders = options.filter(isPlaceholder);
     const values = options.filter(option => !isPlaceholder(option));
