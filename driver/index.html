@@ -21,10 +21,11 @@
 #auth-message{min-height:18px}.subtle-link{font-size:11px;color:var(--green);font-weight:700}.profile-line{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}.profile-line:last-child{border:0}.profile-line span:first-child{color:var(--muted)}
 @media(max-width:1050px){.sidebar{width:210px}.main{margin-left:210px}.stats{grid-template-columns:repeat(2,1fr)}.panel-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.sidebar{position:static;width:100%;height:auto;padding:12px 14px;display:block}.brand{padding:0 4px 10px}.side-label,.side-bottom,.sidebar-note{display:none}.side-nav{display:flex;overflow:auto;gap:5px}.side-link{white-space:nowrap;padding:9px 11px;font-size:11px}.side-icon{display:none}.main{margin-left:0}.topbar{height:58px;padding:0 16px}.content{padding:22px 15px 40px}.welcome{display:block}.date-chip{display:inline-block;margin-top:14px}.welcome h1{font-size:23px}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:21px}.stat-foot{line-height:1.4}.panel-body{padding:15px}.panel-head{padding:15px}.driver-grid{grid-template-columns:1fr}.driver-grid .full{grid-column:auto}.destination-checklist{grid-template-columns:1fr;max-height:230px}.auth-card{padding:20px}.auth-wrap{margin:18px auto}.secure-tag{display:none}}
-</style>
+@keyframes driver-auth-spin{to{transform:rotate(360deg)}}.driver-auth-loading{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;background:#f8f9fa;color:#263238}.driver-auth-loading h1{font:800 22px Manrope,sans-serif;margin:8px 0 0}.driver-auth-loading p{max-width:440px;color:#718079;font-size:13px;line-height:1.6;margin:0}.driver-auth-spinner{width:34px;height:34px;border:3px solid #e5e9eb;border-top-color:#ff9f43;border-radius:50%;animation:driver-auth-spin .8s linear infinite}</style>
   <link rel="stylesheet" href="../responsive.css?v=2026-11-15">
 </head>
 <body>
+<section id="driver-auth-loading" class="driver-auth-loading" role="status" aria-live="polite"><span class="driver-auth-spinner" aria-hidden="true"></span><h1>TourSetu Driver Portal</h1><p id="driver-auth-loading-message">Checking your secure driver account…</p></section>
 <div class="driver-app driver-hidden" id="dashboard">
 <aside class="sidebar">
 <div class="brand"><span class="brand-mark">T</span><span>TourSetu</span></div>
@@ -71,7 +72,7 @@
 
 </div></div>
 </main></div></div>
-<section id="auth-card" class="auth-wrap">
+<section id="auth-card" class="auth-wrap driver-hidden">
 <a class="back-link" href="/signin" data-driver-signout>← Back to TourSetu sign in</a>
 <div class="auth-card"><div class="eyebrow">TourSetu partner onboarding</div><h1 id="auth-title">Driver registration</h1><p class="muted">Create your independent driver account. Your profile stays hidden from customers until TourSetu verifies your application.</p>
 <div class="driver-grid" id="register-fields">
@@ -109,6 +110,6 @@
 </div>
 <script src="/supabase-config"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0"></script><script src="/toursetu-shared-data.js?v=2026-11-14-shared-master-data-v2"></script>
 <script src="/driver-legal.js?v=2026-12-10-driver-legal-v1"></script>
-<script src="/driver-portal.js?v=2026-12-10-driver-auth-callback-signin-v2"></script>
+<script src="/driver-portal.js?v=2026-12-11-returning-driver-dashboard-v1"></script>
 <script src="/driver-destinations-fallback-checkbox.js?v=2026-11-15" defer></script>
 </body></html>

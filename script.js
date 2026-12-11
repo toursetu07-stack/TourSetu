@@ -1166,12 +1166,14 @@ async function resolveTourSetuRole(user) {
     try {
         const { data, error } = await getClient().from('profiles').select('role').eq('id', user.id).maybeSingle();
         if (!error) profileRole = String(data?.role || '').toLowerCase();
-        if (allowed.has(profileRole) && profileRole !== 'customer') return profileRole;
     } catch (error) { console.warn('Profile role lookup unavailable:', error); }
+    // A persisted driver application wins over a stale generic profile role.
     try {
         const { data, error } = await getClient().from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle();
-        if (!error && data) return 'driver';
+        if (error) throw error;
+        if (data?.user_id) return 'driver';
     } catch (error) { console.warn('Driver role lookup unavailable:', error); }
+    if (allowed.has(profileRole) && profileRole !== 'customer') return profileRole;
     try {
         const { data, error } = await getClient().from('agency_profiles').select('id').eq('id', user.id).maybeSingle();
         if (!error && data) return 'agency';
