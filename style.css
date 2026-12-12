@@ -1237,3 +1237,40 @@ pre, code {
 #customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-route > div { overflow-wrap:anywhere; }
 #customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-specs { min-width:0; }
 #customer-pkg-list[data-view="taxi-listings"] .taxi-marketplace-cta { margin-top:auto; }
+
+
+/* Professional sign-in error feedback */
+#status.auth-error-banner {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 13px 15px;
+  border: 1px solid #f2b8b5;
+  border-radius: 10px;
+  background: #fff1f0;
+  color: #8f1d18;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#status.auth-error-banner a {
+  color: #8f1d18;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#status.auth-error-banner .auth-error-action {
+  display: block;
+  width: auto;
+  min-height: 36px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid #e7a09b;
+  border-radius: 7px;
+  background: #fff;
+  color: #8f1d18;
+  font-size: 12px;
+  font-weight: 700;
+}
