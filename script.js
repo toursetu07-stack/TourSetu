@@ -875,6 +875,7 @@ window.mountDashboardUtilityMenu = function(role) {
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'referral\')" style="width:100%;text-align:left;padding:14px;background:#fff3e0;border:1px solid #ffd39b;font-weight:800;box-sizing:border-box;cursor:pointer;">🔗 Referral Program & Commission Flow</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'terms\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">📄 Terms & Conditions</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'privacy\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">🔒 Privacy Policy</button>' +
+        '<button data-ts-csp-click="openTourSetuLegalPanel(\\'about\\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">ℹ️ About TourSetu</button>' +
         '<div id="toursetu-push-preferences" style="display:block;width:100%;margin-top:2px;"></div>' +
         '</div></div>';
     document.body.appendChild(root);
@@ -884,6 +885,7 @@ window.openTourSetuLegalPanel = function(type) {
     const existing = document.getElementById('toursetu-legal-modal');
     if (existing) existing.remove();
     const content = {
+        about: '<div style="font-family:Arial,sans-serif;line-height:1.7;color:#34443c;"><h2>About TourSetu</h2><p>TourSetu is a technology-enabled marketplace connecting travelers with independent travel agencies, registered accommodation providers and taxi operators across Uttarakhand.</p><p>TourSetu facilitates discovery, booking requests, payment coordination and referral attribution. Each listed service is supplied by its respective independent provider; TourSetu is not the tour, hotel or taxi operator.</p><p>For assistance, contact <a href="mailto:toursetu07@gmail.com">toursetu07@gmail.com</a>.</p></div>',
         referral: '<div style="font-family:Arial,sans-serif;">' +
             '<div style="text-align:center;margin-bottom:18px;"><div style="font-size:30px;">🔗</div><h2 style="margin:4px 0;color:#2d3436;">TourSetu Referral Program</h2><p style="margin:0;color:#666;font-size:13px;">User A shares a personal referral link → User B joins and completes an eligible tour booking → User A receives 10% of the platform commission.</p></div>' +
             '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:20px 0;">' +
