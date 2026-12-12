@@ -97,25 +97,71 @@
   <link rel="stylesheet" href="responsive.css?v=2026-11-16-partner-legal-acceptance-v1">
 
     <style id="toursetu-signin-layout-fix">
+      /* Sign-in is an isolated, centered auth surface. These selectors intentionally
+         outrank the shared responsive/dashboard rules loaded above. */
       html, body { min-height:100%; }
-      body { display:flex !important; align-items:flex-start !important; justify-content:center !important; padding:48px 16px !important; margin:0 !important; background:#f6f7fb !important; }
-      #app { display:block !important; width:100% !important; max-width:400px !important; margin:0 auto !important; padding:0 !important; background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
-      #app > .auth-card { width:100% !important; max-width:400px !important; margin:0 auto !important; padding:32px 28px !important; background:#ffffff !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.08) !important; }
-      #form-title { text-align:center; color:#2d3436; margin:0 0 20px; font-size:28px; }
-      #auth-section, #auth-section form, #toggle-text { width:100%; text-align:center; }
-      #auth-section input, #auth-section select { display:block; width:100%; min-height:48px; margin:0 0 14px; padding:12px 14px; border:1px solid #d8dee8; border-radius:9px; box-sizing:border-box; background:#fff; }
-      #auth-section .password-wrapper { margin-bottom:14px; }
-      #auth-section .password-wrapper input { margin-bottom:0; }
-      #auth-section button#auth-btn { display:block; width:100%; min-height:48px; margin:16px 0 12px; border:0; border-radius:9px; background:#ff9f43; color:#fff; font-weight:700; }
-      #toggle-text { margin:14px 0 0; line-height:1.5; }
-      #status { overflow-wrap:anywhere; text-align:center; }
-      @media(max-width:600px) { body { padding:24px 12px !important; } #app > .auth-card { padding:26px 20px !important; } }
+      body#signin-page {
+        display:flex !important;
+        flex-direction:row !important;
+        align-items:center !important;
+        justify-content:center !important;
+        min-height:100vh !important;
+        width:100% !important;
+        margin:0 !important;
+        padding:24px !important;
+        background:#f8fafc !important;
+        box-sizing:border-box !important;
+      }
+      body#signin-page > #app {
+        display:flex !important;
+        flex:0 1 400px !important;
+        align-items:center !important;
+        justify-content:center !important;
+        width:100% !important;
+        max-width:400px !important;
+        min-width:0 !important;
+        margin:0 auto !important;
+        padding:0 !important;
+        background:transparent !important;
+        border:0 !important;
+        border-radius:0 !important;
+        box-shadow:none !important;
+        box-sizing:border-box !important;
+      }
+      body#signin-page #app > .auth-card {
+        display:block !important;
+        flex:0 1 400px !important;
+        width:100% !important;
+        max-width:400px !important;
+        min-width:0 !important;
+        margin:0 auto !important;
+        padding:32px 28px !important;
+        background:#ffffff !important;
+        border-radius:16px !important;
+        box-shadow:0 10px 30px rgba(0,0,0,.08) !important;
+        box-sizing:border-box !important;
+      }
+      body#signin-page #signin-form,
+      body#signin-page #auth-section,
+      body#signin-page #toggle-text { display:block; width:100% !important; max-width:400px !important; margin-left:auto !important; margin-right:auto !important; text-align:center; box-sizing:border-box !important; }
+      body#signin-page #signin-form input,
+      body#signin-page #signin-form select { display:block; width:100% !important; max-width:100% !important; min-width:0 !important; min-height:48px; margin:0 0 14px; padding:12px 14px; border:1px solid #d8dee8; border-radius:9px; box-sizing:border-box !important; background:#fff; }
+      body#signin-page #signin-form .password-wrapper { width:100% !important; max-width:100% !important; margin-bottom:14px; }
+      body#signin-page #signin-form .password-wrapper input { margin-bottom:0; }
+      body#signin-page #signin-form button#auth-btn { display:block; width:100% !important; max-width:100% !important; min-height:48px; margin:16px 0 12px; border:0; border-radius:9px; background:#ff9f43; color:#fff; font-weight:700; }
+      body#signin-page #form-title { text-align:center; color:#2d3436; margin:0 0 20px; font-size:28px; }
+      body#signin-page #toggle-text { margin:14px 0 0; line-height:1.5; }
+      body#signin-page #status { overflow-wrap:anywhere; text-align:center; }
+      @media(max-width:600px) {
+        body#signin-page { padding:24px 12px !important; }
+        body#signin-page #app > .auth-card { padding:26px 20px !important; }
+      }
     </style>
     <link rel="stylesheet" href="dashboard-layout.css?v=2026-11-16-dashboard-responsive-v1">
 
 </head>
 
-<body>
+<body id="signin-page">
 
 <a class="skip-link" href="#app">Skip to main content</a>
 
