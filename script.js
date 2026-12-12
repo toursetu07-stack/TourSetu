@@ -810,108 +810,7 @@ async function getMyReferralCode() {
     return data;
 }
 
-async function openReferralPayoutContactBox() {
-    const drawer = document.getElementById('toursetu-utility-drawer');
-    if (!drawer) return;
-    let panel = document.getElementById('toursetu-referral-payout-contact');
-    if (!panel) {
-        panel = document.createElement('section');
-        panel.id = 'toursetu-referral-payout-contact';
-        panel.style.cssText = 'margin:14px 0;padding:15px;border:1px solid #b8d8c8;border-radius:12px;background:#f4fbf6;';
-        const heading = document.createElement('strong');
-        heading.textContent = 'Referral payout contact';
-        heading.style.cssText = 'display:block;font-size:14px;color:#174b3f;margin-bottom:7px;';
-        const message = document.createElement('p');
-        message.textContent = 'Hum is number par payment karenge (Please enter your UPI / contact number for referral payouts)';
-        message.style.cssText = 'font-size:12px;line-height:1.5;color:#40534c;margin:0 0 10px;';
-        const input = document.createElement('input');
-        input.id = 'toursetu-referral-payout-phone';
-        input.type = 'tel';
-        input.inputMode = 'numeric';
-        input.autocomplete = 'tel-national';
-        input.maxLength = 10;
-        input.placeholder = '10-digit Indian mobile number';
-        input.style.cssText = 'width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5d1;border-radius:8px;font-size:16px;background:white;';
-        const help = document.createElement('small');
-        help.textContent = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.';
-        help.style.cssText = 'display:block;margin-top:6px;color:#64746d;font-size:11px;';
-        const status = document.createElement('p');
-        status.id = 'toursetu-referral-payout-status';
-        status.setAttribute('role','status');
-        status.style.cssText = 'min-height:18px;margin:8px 0 0;font-size:12px;';
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.textContent = 'Confirm';
-        save.style.cssText = 'flex:1;padding:10px;border:0;border-radius:8px;background:#17634f;color:white;font-weight:700;cursor:pointer;';
-        save.addEventListener('click', async () => {
-            const phone = input.value.replace(/\\D/g,'');
-            if (!/^[6-9]\\d{9}$/.test(phone)) {
-                status.textContent = 'Please enter a valid 10-digit Indian mobile number.';
-                status.style.color = '#b42318';
-                input.focus();
-                return;
-            }
-            save.disabled = true;
-            save.textContent = 'Saving…';
-            status.textContent = '';
-            try {
-                const client = getClient();
-                const { data: authData, error: authError } = await client.auth.getUser();
-                if (authError) throw authError;
-                const user = authData?.user;
-                if (!user) throw new Error('Please sign in again to save your payout contact.');
-                const { error } = await client.from('profiles')
-                    .update({ referral_payout_phone: phone })
-                    .eq('id', user.id);
-                if (error) throw error;
-                input.value = phone;
-                status.textContent = '✓ Payout contact saved successfully.';
-                status.style.color = '#16734f';
-            } catch (error) {
-                status.textContent = 'Could not save payout contact: ' + (error?.message || 'Please try again.');
-                status.style.color = '#b42318';
-            } finally {
-                save.disabled = false;
-                save.textContent = 'Confirm';
-            }
-        });
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.textContent = 'Close';
-        close.style.cssText = 'padding:10px 13px;border:1px solid #cbd5d1;border-radius:8px;background:white;color:#33443e;cursor:pointer;';
-        close.addEventListener('click', () => { panel.hidden = true; });
-        actions.append(save, close);
-        panel.append(heading, message, input, help, actions, status);
-        const linkCard = drawer.querySelector('#toursetu-referral-link')?.parentElement;
-        if (linkCard) linkCard.insertAdjacentElement('afterend', panel);
-        else drawer.append(panel);
-    }
-    panel.hidden = false;
-    const input = panel.querySelector('#toursetu-referral-payout-phone');
-    const status = panel.querySelector('#toursetu-referral-payout-status');
-    if (status) status.textContent = 'Loading saved payout contact…';
-    try {
-        const client = getClient();
-        const { data: authData, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
-        if (!authData?.user) throw new Error('Please sign in again.');
-        const { data, error } = await client.from('profiles')
-            .select('referral_payout_phone')
-            .eq('id', authData.user.id)
-            .maybeSingle();
-        if (error) throw error;
-        if (input) input.value = data?.referral_payout_phone || '';
-        if (status) status.textContent = data?.referral_payout_phone ? 'Saved number loaded. You can keep it or edit it.' : 'No payout number saved yet.';
-        if (status) status.style.color = '#64746d';
-    } catch (error) {
-        if (status) {
-            status.textContent = 'Could not load saved number: ' + (error?.message || 'Please try again.');
-            status.style.color = '#b42318';
-        }
-    }
-}
+async function openReferralPayoutContactBox() { return window.TourSetuReferralPayout?.open(getClient()); }
 window.copyMyReferralLink = async function() {
     const input = document.getElementById('toursetu-referral-link');
     if (!input) return;
@@ -971,7 +870,7 @@ window.mountDashboardUtilityMenu = function(role) {
     root.innerHTML = '<button data-ts-csp-click="toggleDashboardUtilityMenu()" aria-label="Open menu" style="position:fixed;left:14px;top:14px;z-index:1000000;width:42px;height:42px;border-radius:50%;border:2px solid #ff9f43;background:#2d3436;color:white;font-size:15px;font-weight:900;letter-spacing:2px;box-shadow:0 5px 18px rgba(0,0,0,.25);cursor:pointer;">••</button>' +
         '<div id="toursetu-utility-drawer" style="display:none;position:fixed;left:0;top:0;bottom:0;width:min(360px,92vw);z-index:999999;background:#fff;box-shadow:12px 0 35px rgba(0,0,0,.22);padding:26px 20px;box-sizing:border-box;overflow-y:auto;font-family:Inter,sans-serif;">' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:18px;"><button data-ts-csp-click="toggleDashboardUtilityMenu(false)" aria-label="Close menu" style="width:36px;height:36px;border-radius:50%;background:#f1f2f6;color:#2d3436;font-size:20px;border:0;cursor:pointer;">×</button></div>' +
-        '<div style="padding:16px;background:#fff8ef;border:1px solid #ffd39b;border-radius:12px;margin-bottom:16px;"><div style="font-weight:900;color:#e67e22;">🔗 Your Specific Referral Link</div><p style="font-size:12px;color:#666;line-height:1.5;margin:8px 0;">Is link ko share karne par referral attribution save hoga. Eligible paid booking par platform commission ka 10% referral earning mein record hoga.</p><input id="toursetu-referral-link" readonly value="Generating..." style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-size:11px;background:white;"><div style="display:flex;gap:8px;margin-top:9px;"><button data-ts-csp-click="copyMyReferralLink()" style="flex:1;background:#ff9f43;color:white;padding:10px;">COPY LINK</button><button data-ts-csp-click="shareMyReferralLink()" style="flex:1;background:#2d3436;color:white;padding:10px;">SHARE</button></div><div id="toursetu-referral-stats" style="margin-top:12px;padding-top:10px;border-top:1px solid #f0d9b5;font-size:12px;color:#555;">Loading referral analytics...</div></div>' +
+        '<div style="padding:16px;background:#fff8ef;border:1px solid #ffd39b;border-radius:12px;margin-bottom:16px;"><div style="font-weight:900;color:#e67e22;">🔗 Your Referral Link</div><p style="font-size:12px;color:#666;line-height:1.5;margin:8px 0;">Share your unique link with travelers or partners. Earn 10% of the platform commission on every eligible completed booking made through your referral.</p><input id="toursetu-referral-link" readonly value="Generating..." style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-size:11px;background:white;"><div style="display:flex;gap:8px;margin-top:9px;"><button data-ts-csp-click="copyMyReferralLink()" style="flex:1;background:#ff9f43;color:white;padding:10px;">COPY LINK</button><button data-ts-csp-click="shareMyReferralLink()" style="flex:1;background:#2d3436;color:white;padding:10px;">SHARE</button></div><div id="toursetu-referral-stats" style="margin-top:12px;padding-top:10px;border-top:1px solid #f0d9b5;font-size:12px;color:#555;">Loading referral analytics...</div></div>' +
         '<div style="display:flex;flex-direction:column;gap:10px;width:100%;">' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'referral\')" style="width:100%;text-align:left;padding:14px;background:#fff3e0;border:1px solid #ffd39b;font-weight:800;box-sizing:border-box;cursor:pointer;">🔗 Referral Program & Commission Flow</button>' +
         '<button data-ts-csp-click="openTourSetuLegalPanel(\'terms\')" style="width:100%;text-align:left;padding:14px;background:#f8f9fa;border:1px solid #e5e5e5;font-weight:700;box-sizing:border-box;cursor:pointer;">📄 Terms & Conditions</button>' +
