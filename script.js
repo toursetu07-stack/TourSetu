@@ -1937,6 +1937,34 @@ async function uploadHotelDocuments(userId, files) {
 }
 async function getHotelVerification(userId){const {data,error}=await getClient().from('hotel_verification_requests').select('id,status,denial_reason,email,phone,created_at,updated_at').eq('user_id',userId).maybeSingle();if(error)throw error;return data;}
 async function submitHotelKYC(user){const files=getSelectedHotelDocuments(),validationError=await validateHotelDocuments(files);if(validationError)throw new Error(validationError);const client=getClient();const {error:ensureError}=await client.rpc('ensure_my_hotel_verification_request');if(ensureError)throw ensureError;const paths=await uploadHotelDocuments(user.id,files);if(Object.keys(paths).length===0)return;const {error:saveError}=await client.rpc('save_hotel_verification_documents',{p_uttarakhand_tourism_utbm_registration_path:paths.uttarakhand_tourism_utbm_registration_path||null,p_trade_license_local_authority_license_path:paths.trade_license_local_authority_license_path||null,p_gst_certificate_msme_udyam_path:paths.gst_certificate_msme_udyam_path||null,p_fire_safety_noc_path:paths.fire_safety_noc_path||null,p_police_noc_path:paths.police_noc_path||null});if(saveError)throw saveError;}
+// Render authentication feedback without echoing raw provider errors or user input.
+function showAuthError(message, options = {}) {
+    const status = document.getElementById('status');
+    if (!status) return;
+    status.className = 'auth-error-banner';
+    status.setAttribute('role', 'alert');
+    status.setAttribute('aria-live', 'polite');
+    status.replaceChildren(document.createTextNode(message));
+    if (options.createAccount) {
+        const link = document.createElement('a');
+        link.href = '#create-account';
+        link.textContent = ' Create Account';
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            toggleMode();
+        }, { once: true });
+        status.appendChild(link);
+    }
+    if (options.resendConfirmation) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'auth-error-action';
+        button.textContent = 'Resend Confirmation Email';
+        button.setAttribute('data-ts-csp-click', 'resendConfirmationFromLogin()');
+        status.appendChild(button);
+    }
+}
+
 // Convert Supabase Auth errors and non-Error rejection payloads into a useful message.
 function getReadableAuthError(error, fallback = 'Something went wrong. Please try again.') {
     if (typeof error === 'string' && error.trim()) return error.trim();
@@ -1967,14 +1995,35 @@ async function handleAuth(){
         if(!phone||!gst||!regNo){if(status)status.innerText='⚠️ Please fill Email, Phone, GST Number and Business Registration No.';return;}
         if(step2&&step2.style.display==='none'){if(status)status.innerText='⚠️ Click NEXT and complete all vehicle documents first.';return;}
     }
-    if(btn)btn.disabled=true;if(status)status.innerText='⏳ Processing...';
+    if(btn)btn.disabled=true;if(status){status.className='';status.removeAttribute('role');status.removeAttribute('aria-live');status.innerText='⏳ Processing...';}
     try{
         if(isLoginMode){
             const {data,error}=await client.auth.signInWithPassword({email,password});
             if(error){
                 const msg=String(error.message||'');
-                if(/email not confirmed/i.test(msg)||/email.*confirm/i.test(msg)){
-                    if(status)status.innerHTML='<div style="background:#fff4e6;padding:14px;border-radius:10px;border:1px solid #ffd8a8;color:#b45309;text-align:left;"><strong>✉️ Email confirmation required</strong><br>Please confirm <b>'+window.TourSetuDOM.escapeHTML(email)+'</b> using the link sent by TourSetu, then login again.<br><button type="button" data-ts-csp-click="resendConfirmationFromLogin()" style="margin-top:10px;background:#ff9f43;color:white;border:0;border-radius:7px;padding:9px 12px;font-weight:700;cursor:pointer;">Resend Confirmation Email</button></div>';
+                const code=String(error.code||'').toLowerCase();
+                if(/email not confirmed|email.*confirm/i.test(msg)||code==='email_not_confirmed'){
+                    showAuthError('Please verify your email address before logging in.', {resendConfirmation:true});
+                    return;
+                }
+                if(Number(error.status)===429||/too many requests|rate.?limit|too many login attempts/i.test(msg)||/rate_limit|over_request_rate_limit|over_email_send_rate_limit/.test(code)){
+                    showAuthError('Too many login attempts. Please wait a moment and try again.');
+                    return;
+                }
+                if(code==='invalid_credentials'||/invalid login credentials|invalid_credentials/i.test(msg)){
+                    const {data:emailExists,error:lookupError}=await client.rpc('email_exists',{p_email:email});
+                    if(lookupError){
+                        console.warn('Email existence lookup unavailable:',lookupError);
+                        showAuthError('We could not verify your account details right now. Please try again shortly.');
+                        return;
+                    }
+                    if(emailExists===true){
+                        showAuthError('Incorrect password. Please try again or click "Forgot Password?" to reset it.');
+                    }else if(emailExists===false){
+                        showAuthError('No account found with this email address. Please create a new account first to continue.', {createAccount:true});
+                    }else{
+                        showAuthError('Unable to sign in right now. Please try again shortly.');
+                    }
                     return;
                 }
                 throw error;
