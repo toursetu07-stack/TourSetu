@@ -1433,9 +1433,9 @@ function renderAuthUI() {
         <h1 style="color:#ff9f43;margin-bottom:8px;">TourSetu</h1>
         <h2 id="form-title" style="margin-bottom:18px;">${isLoginMode?"Welcome Back":"Create Account"}</h2>
         <form id="${isLoginMode?'loginForm':'registerForm'}" method="post" action="/signin" autocomplete="on" data-ts-csp-submit="handleAuth()">
-        <input type="email" id="email" name="username" required placeholder="Email Address" autocomplete="username email" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
+        <input type="email" id="signin-email" name="email" required placeholder="Email Address" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;">
         <div class="password-wrapper" style="position: relative; width: 100%; display: block;">
-          <input type="password" id="${isLoginMode?'loginPassword':'registerPassword'}" name="password" required placeholder="Password" autocomplete="${isLoginMode?'current-password':'new-password'}" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px 42px 12px 12px;box-sizing:border-box;margin:8px 0;border:1px solid #ddd;border-radius:8px;">
+          <input type="password" id="${isLoginMode?'signin-password':'registerPassword'}" name="password" required placeholder="Password" autocomplete="${isLoginMode?'current-password':'new-password'}" autocapitalize="none" spellcheck="false" style="width:100%;padding:12px 42px 12px 12px;box-sizing:border-box;margin:8px 0;border:1px solid #ddd;border-radius:8px;">
           <button type="button" id="${isLoginMode?'toggleLoginPassword':'toggleRegisterPassword'}" class="password-toggle-btn" aria-label="Show password" aria-pressed="false" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);width:auto;height:auto;background:none;border:none;padding:4px;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;color:#667085;"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
         </div>
         ${isLoginMode?'<div style="text-align:right;margin:-2px 0 8px;"><button type="button" data-ts-csp-click="handleForgotPassword()" style="background:none;border:0;color:#ff9f43;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0;">Forgot Password?</button></div>':''}
@@ -1498,13 +1498,13 @@ function renderAuthUI() {
         <p style="margin-top:18px;font-size:14px;color:#636e72;">${isLoginMode?"Don't have an account?":"Already have account?"} <span data-ts-csp-click="toggleMode()" style="color:#ff9f43;cursor:pointer;font-weight:bold;">${isLoginMode?"Create Account":"Login"}</span></p>
         <div id="status" style="margin-top:15px;font-size:13px;font-weight:bold;"></div>
       </div>`;
-    const emailInput=document.getElementById('email'),agencyEmail=document.getElementById('agency-email');
+    const emailInput=document.getElementById('signin-email'),agencyEmail=document.getElementById('agency-email');
     bindAuthFormControls();
     if(!isLoginMode && document.getElementById('role')) {
         try { localStorage.setItem('toursetu_google_signup_role',document.getElementById('role').value||'customer'); } catch(error) {}
     }
 function bindAuthFormControls() {
-    [['toggleLoginPassword','loginPassword'],['toggleRegisterPassword','registerPassword']].forEach(([buttonId,inputId]) => {
+    [['toggleLoginPassword','signin-password'],['toggleRegisterPassword','registerPassword']].forEach(([buttonId,inputId]) => {
         const button=document.getElementById(buttonId), input=document.getElementById(inputId);
         if(!button||!input||button.dataset.authToggleBound==='true')return;
         button.dataset.authToggleBound='true';
@@ -1987,7 +1987,7 @@ function getReadableAuthError(error, fallback = 'Something went wrong. Please tr
 }
 
 async function handleAuth(){
-    const status=document.getElementById('status'),role=document.getElementById('role')?.value||'customer',btn=document.getElementById('agency-register-btn')||document.getElementById('auth-btn'),email=document.getElementById('email')?.value.trim(),password=document.getElementById(isLoginMode?'loginPassword':'registerPassword')?.value||'';
+    const status=document.getElementById('status'),role=document.getElementById('role')?.value||'customer',btn=document.getElementById('agency-register-btn')||document.getElementById('auth-btn'),email=document.getElementById('email')?.value.trim(),password=document.getElementById(isLoginMode?'signin-password':'registerPassword')?.value||'';
     if(!email||!password){if(status)status.innerText='⚠️ Please enter email and password';return;}
     const client=getClient();if(!client){if(status)status.innerText='❌ Supabase not initialized';return;}
     if(!isLoginMode&&role==='agency'){
@@ -2027,6 +2027,16 @@ async function handleAuth(){
                     return;
                 }
                 throw error;
+            }
+            if (window.PasswordCredential && navigator.credentials) {
+                try {
+                    const cred = new window.PasswordCredential({
+                        id: email,
+                        password: password,
+                        name: email,
+                    });
+                    await navigator.credentials.store(cred);
+                } catch (_) {}
             }
             await routeAuthenticatedUser(data.user);return;
         }
