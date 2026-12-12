@@ -69,6 +69,25 @@ begin
 end; $$;
 grant execute on function public.get_admin_referral_payouts() to authenticated;
 
+
+-- Backfill already-paid eligible bookings; the unique source key makes this safe to rerun.
+do $
+declare r record;
+begin
+ for r in select b.id,b.customer_id,b.customer_paid_amount from public.bookings b
+          where b.status='completed' and exists(select 1 from public.referrals x where x.referred_user_id=b.customer_id)
+ loop perform public.create_referral_reward('agency_booking',r.id::text,r.customer_id,r.customer_paid_amount,0.15); end loop;
+ for r in select b.id,b.customer_id,b.vendor_base_price,b.platform_token_rate from public.agency_package_bookings b
+          where b.payment_status='confirmed' and exists(select 1 from public.referrals x where x.referred_user_id=b.customer_id)
+ loop perform public.create_referral_reward('agency_package_booking',r.id::text,r.customer_id,r.vendor_base_price,r.platform_token_rate); end loop;
+ for r in select b.id,b.customer_id,b.hotel_base_amount,b.platform_commission_rate from public.hotel_bookings b
+          where b.manual_upi_status='paid' and exists(select 1 from public.referrals x where x.referred_user_id=b.customer_id)
+ loop perform public.create_referral_reward('hotel_booking',r.id::text,r.customer_id,r.hotel_base_amount,r.platform_commission_rate); end loop;
+ for r in select b.id,b.customer_id,b.driver_base_amount,b.platform_commission_rate from public.driver_service_requests b
+          where b.utr_status='paid' and exists(select 1 from public.referrals x where x.referred_user_id=b.customer_id)
+ loop perform public.create_referral_reward('driver_booking',r.id::text,r.customer_id,r.driver_base_amount,r.platform_commission_rate); end loop;
+end $;
+
 revoke all on function public.create_referral_reward(text,text,uuid,numeric,numeric) from public, anon, authenticated;
 
 revoke all on function public.get_admin_referral_payouts() from public, anon;
