@@ -884,7 +884,7 @@ async function openReferralPayoutContactBox() {
         close.addEventListener('click', () => { panel.hidden = true; });
         actions.append(save, close);
         panel.append(heading, message, input, help, actions, status);
-        const linkCard = drawer.querySelector('#toursetu-referral-link')?.parentElement?.parentElement;
+        const linkCard = drawer.querySelector('#toursetu-referral-link')?.parentElement;
         if (linkCard) linkCard.insertAdjacentElement('afterend', panel);
         else drawer.append(panel);
     }
