@@ -14,14 +14,14 @@
     const body=$('referral-payouts-body');
     if(!body)return;
     const filtered=rows.filter(r=>(!filter||r.status===filter)&&(!query||[
-      r.referrer_name,r.referrer_phone,r.referrer_email,r.referred_name,r.referred_email,
+      r.referrer_name,r.referrer_payout_phone,r.referrer_phone,r.referrer_role,r.referrer_email,r.referred_name,r.referred_email,
       r.booking_id || r.source_booking_id,r.source_type,r.payout_reference
     ].some(v=>String(v||'').toLowerCase().includes(query))));
     body.replaceChildren();
     if(!filtered.length){body.innerHTML='<tr><td colspan="7">No referral payouts match this filter.</td></tr>';return;}
     filtered.forEach(r=>{
       const tr=document.createElement('tr');
-      const referrer='<strong>'+esc(r.referrer_name)+'</strong><br><small>'+esc(r.referrer_phone||'Phone not recorded')+'</small><br><small>'+esc(r.referrer_email||'Email not recorded')+'</small>';
+      const referrer='<strong>'+esc(r.referrer_name)+'</strong><br><small>'+esc(r.referrer_role||'Role not recorded')+'</small><br><small>Payout: '+esc(r.referrer_payout_phone||'Not provided')+'</small><br><small>'+esc(r.referrer_email||'Email not recorded')+'</small>';
       const referred='<strong>'+esc(r.referred_name)+'</strong><br><small>'+esc(r.referred_email||r.referred_user_id)+'</small><br><small>'+esc(pretty(r.source_type))+' · #'+esc(r.booking_id || r.source_booking_id)+'</small>';
       const booking='<strong>'+money(r.booking_amount ?? r.payment_amount)+'</strong>';
       const commission='<strong>'+money(r.platform_commission_amount)+'</strong><br><small>15% of booking base</small>';
