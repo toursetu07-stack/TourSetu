@@ -103,41 +103,31 @@
   }
 
   function addAboutUsItem() {
-    const menu = document.getElementById('toursetu-utility-menu-root');
-    if (!menu || menu.querySelector('[data-toursetu-about-us]')) return;
-
-    const candidates = Array.from(menu.querySelectorAll('button, a, [role="button"], div'));
-    const privacy = candidates.find(el => {
-      const text = (el.textContent || '').trim().toLowerCase();
-      return text.includes('privacy policy') && text.length <= 80;
+    const menus = [
+      document.getElementById('toursetu-utility-menu-root'),
+      document.getElementById('driver-slide-drawer')
+    ];
+    menus.forEach(root => {
+      if (!root || root.querySelector('[data-toursetu-about-us]')) return;
+      const privacy = Array.from(root.querySelectorAll('button, a, [role="button"], div')).find(el => {
+        const text = (el.textContent || '').trim().toLowerCase();
+        return text.includes('privacy policy') && text.length <= 100;
+      });
+      if (!privacy) return;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('data-toursetu-about-us', 'true');
+      item.textContent = 'ℹ️ About Us';
+      item.addEventListener('click', openAboutUs);
+      Object.assign(item.style, {
+        display: 'block', width: '100%', margin: '6px 0 0', padding: '12px 10px',
+        boxSizing: 'border-box', border: '1px solid #e5e9eb', borderRadius: '9px',
+        background: '#fff', color: '#2d3436', textAlign: 'left',
+        font: '600 13px Inter, system-ui, sans-serif', cursor: 'pointer'
+      });
+      privacy.insertAdjacentElement('afterend', item);
     });
-
-    if (!privacy) return;
-
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.setAttribute('data-toursetu-about-us', 'true');
-    item.textContent = 'ℹ️ About Us';
-    item.addEventListener('click', openAboutUs);
-
-    Object.assign(item.style, {
-      display: 'block',
-      width: '100%',
-      margin: '6px 0 0',
-      padding: '12px 10px',
-      boxSizing: 'border-box',
-      border: '1px solid #ffb36b',
-      borderRadius: '8px',
-      background: '#fff',
-      color: '#2d3436',
-      textAlign: 'left',
-      font: '600 13px Inter, system-ui, sans-serif',
-      cursor: 'pointer'
-    });
-
-    privacy.insertAdjacentElement('afterend', item);
   }
-
   function init() {
     addAboutUsItem();
     const observer = new MutationObserver(addAboutUsItem);
