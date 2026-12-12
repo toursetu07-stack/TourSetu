@@ -1590,7 +1590,7 @@ window.toggleBusinessFields=function(){
         if(agencyStep2)agencyStep2.style.display='none';
         if(hotelDocs)hotelDocs.style.display='none';
         const agencyEmail=document.getElementById('agency-email');
-        if(agencyEmail)agencyEmail.value=document.getElementById('email')?.value||'';
+        if(agencyEmail)agencyEmail.value=document.getElementById('signin-email')?.value||'';
         const genericAuth=document.getElementById('auth-btn');
         if(genericAuth)genericAuth.style.display='none';
     }else if(role==='hotel'){
@@ -1615,10 +1615,10 @@ window.toggleBusinessFields=function(){
 };
 async function handleForgotPassword() {
     const status = document.getElementById('status');
-    const email = document.getElementById('email')?.value.trim();
+    const email = document.getElementById('signin-email')?.value.trim();
     if (!email) {
         if (status) status.innerHTML = '<div style="background:#fff4e6;padding:12px;border-radius:10px;border:1px solid #ffd8a8;color:#b45309;text-align:left;">⚠️ Please enter your email address first.</div>';
-        document.getElementById('email')?.focus();
+        document.getElementById('signin-email')?.focus();
         return;
     }
     const client = getClient();
@@ -1674,7 +1674,7 @@ async function handlePasswordUpdate() {
         clearAuthRecoveryUrl();
         isLoginMode = true;
         renderAuthUI();
-        const loginEmail = document.getElementById('email');
+        const loginEmail = document.getElementById('signin-email');
         if (loginEmail && recoveryEmail) loginEmail.value = recoveryEmail;
         const loginStatus = document.getElementById('status');
         if (loginStatus) loginStatus.innerHTML = '<div style="background:#eafaf1;padding:14px;border-radius:10px;border:1px solid #b7ebc6;color:#1e7e34;text-align:left;"><strong>✅ Password updated successfully.</strong><br>Your account password is now the new password you just set. Please login with it.</div>';
@@ -1703,7 +1703,7 @@ async function resendConfirmationEmail(email) {
 }
 
 async function resendConfirmationFromLogin() {
-    const email = document.getElementById('email')?.value.trim();
+    const email = document.getElementById('signin-email')?.value.trim();
     const status = document.getElementById('status');
     try {
         await resendConfirmationEmail(email);
@@ -1987,7 +1987,7 @@ function getReadableAuthError(error, fallback = 'Something went wrong. Please tr
 }
 
 async function handleAuth(){
-    const status=document.getElementById('status'),role=document.getElementById('role')?.value||'customer',btn=document.getElementById('agency-register-btn')||document.getElementById('auth-btn'),email=document.getElementById('email')?.value.trim(),password=document.getElementById(isLoginMode?'signin-password':'registerPassword')?.value||'';
+    const status=document.getElementById('status'),role=document.getElementById('role')?.value||'customer',btn=document.getElementById('agency-register-btn')||document.getElementById('auth-btn'),email=document.getElementById('signin-email')?.value.trim(),password=document.getElementById(isLoginMode?'signin-password':'registerPassword')?.value||'';
     if(!email||!password){if(status)status.innerText='⚠️ Please enter email and password';return;}
     const client=getClient();if(!client){if(status)status.innerText='❌ Supabase not initialized';return;}
     if(!isLoginMode&&role==='agency'){
