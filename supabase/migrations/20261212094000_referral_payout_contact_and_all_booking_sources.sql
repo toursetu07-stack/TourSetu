@@ -15,14 +15,14 @@ begin
  select r.referrer_user_id into v_referrer_id from public.referrals r where r.referred_user_id=p_referred_user_id order by r.created_at asc limit 1;
  if v_referrer_id is null or v_referrer_id=p_referred_user_id then return; end if;
  if p_source_type='agency_booking' then
-  select coalesce(nullif(b.platform_commission_base_amount,0),b.total_price,p_payment_amount,0),coalesce(b.platform_commission_amount,round(coalesce(nullif(b.platform_commission_base_amount,0),b.total_price,p_payment_amount,0)*0.15,2)) into v_booking_amount,v_platform_commission from public.bookings b where b.id::text=p_source_booking_id and b.customer_id=p_referred_user_id;
+  select coalesce(nullif(b.customer_paid_amount,0),b.total_price,p_payment_amount,0),coalesce(b.platform_commission_amount,round(coalesce(nullif(b.platform_commission_base_amount,0),b.total_price,p_payment_amount,0)*0.15,2)) into v_booking_amount,v_platform_commission from public.bookings b where b.id::text=p_source_booking_id and b.customer_id=p_referred_user_id;
   v_platform_rate:=0.15;
  elsif p_source_type='agency_package_booking' then
-  select apb.vendor_base_price,apb.platform_token_rate,apb.platform_token_amount into v_booking_amount,v_platform_rate,v_platform_commission from public.agency_package_bookings apb where apb.id::text=p_source_booking_id and apb.customer_id=p_referred_user_id and apb.payment_status='confirmed';
+  select apb.customer_total_amount,apb.platform_token_rate,apb.platform_token_amount into v_booking_amount,v_platform_rate,v_platform_commission from public.agency_package_bookings apb where apb.id::text=p_source_booking_id and apb.customer_id=p_referred_user_id and apb.payment_status='confirmed';
  elsif p_source_type='hotel_booking' then
-  select coalesce(nullif(hb.hotel_base_amount,0),hb.subtotal_amount,p_payment_amount,0),coalesce(hb.platform_commission_rate,0.15),coalesce(hb.platform_commission_amount,round(coalesce(nullif(hb.hotel_base_amount,0),hb.subtotal_amount,p_payment_amount,0)*coalesce(nullif(hb.platform_commission_rate,0),0.15),2)) into v_booking_amount,v_platform_rate,v_platform_commission from public.hotel_bookings hb where hb.id::text=p_source_booking_id and hb.customer_id=p_referred_user_id and hb.manual_upi_status='paid';
+  select hb.customer_total_amount,coalesce(hb.platform_commission_rate,0.15),hb.platform_commission_amount into v_booking_amount,v_platform_rate,v_platform_commission from public.hotel_bookings hb where hb.id::text=p_source_booking_id and hb.customer_id=p_referred_user_id and hb.manual_upi_status='paid';
  else
-  select dsr.driver_base_amount,dsr.platform_commission_rate,dsr.platform_commission_amount into v_booking_amount,v_platform_rate,v_platform_commission from public.driver_service_requests dsr where dsr.id::text=p_source_booking_id and dsr.customer_id=p_referred_user_id and dsr.utr_status='paid';
+  select dsr.customer_total_amount,dsr.platform_commission_rate,dsr.platform_commission_amount into v_booking_amount,v_platform_rate,v_platform_commission from public.driver_service_requests dsr where dsr.id::text=p_source_booking_id and dsr.customer_id=p_referred_user_id and dsr.utr_status='paid';
  end if;
  v_booking_amount:=coalesce(v_booking_amount,0); v_platform_commission:=coalesce(v_platform_commission,0);
  if v_booking_amount<=0 or v_platform_commission<=0 then return; end if;
@@ -61,3 +61,8 @@ end; $$;
 grant execute on function public.get_admin_referral_payouts() to authenticated;
 
 revoke all on function public.create_referral_reward(text,text,uuid,numeric,numeric) from public, anon, authenticated;
+
+revoke all on function public.get_admin_referral_payouts() from public, anon;
+grant execute on function public.get_admin_referral_payouts() to authenticated;
+revoke all on function public.trg_agency_package_referral_reward() from public, anon, authenticated;
+revoke all on function public.trg_driver_referral_reward() from public, anon, authenticated;
