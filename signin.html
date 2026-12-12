@@ -98,15 +98,18 @@
 
     <style id="toursetu-signin-layout-fix">
       html, body { min-height:100%; }
-      body { display:grid !important; place-items:start center !important; padding:40px 16px !important; margin:0 !important; background:#f6f7fb !important; }
-      #app { display:block !important; width:min(100%,480px) !important; max-width:480px !important; margin:0 auto !important; padding:0 !important; background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
-      #app > .auth-card { width:100%; max-width:430px; margin:0 auto; padding:30px; background:#fff; border-radius:18px; box-shadow:0 12px 36px rgba(15,23,42,.10); }
+      body { display:flex !important; align-items:flex-start !important; justify-content:center !important; padding:48px 16px !important; margin:0 !important; background:#f6f7fb !important; }
+      #app { display:block !important; width:100% !important; max-width:400px !important; margin:0 auto !important; padding:0 !important; background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+      #app > .auth-card { width:100% !important; max-width:400px !important; margin:0 auto !important; padding:32px 28px !important; background:#ffffff !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.08) !important; }
       #form-title { text-align:center; color:#2d3436; margin:0 0 20px; font-size:28px; }
-      #auth-section form { width:100%; }
-      #auth-section input, #auth-section select { width:100%; min-height:48px; padding:12px 14px; border:1px solid #d8dee8; border-radius:9px; box-sizing:border-box; background:#fff; }
-      #auth-section button#auth-btn { width:100%; min-height:48px; border:0; border-radius:9px; background:#ff9f43; color:#fff; font-weight:700; }
-      #status { overflow-wrap:anywhere; }
-      @media(max-width:600px) { body { padding:18px 12px !important; } #app > .auth-card { padding:22px 18px; } }
+      #auth-section, #auth-section form, #toggle-text { width:100%; text-align:center; }
+      #auth-section input, #auth-section select { display:block; width:100%; min-height:48px; margin:0 0 14px; padding:12px 14px; border:1px solid #d8dee8; border-radius:9px; box-sizing:border-box; background:#fff; }
+      #auth-section .password-wrapper { margin-bottom:14px; }
+      #auth-section .password-wrapper input { margin-bottom:0; }
+      #auth-section button#auth-btn { display:block; width:100%; min-height:48px; margin:16px 0 12px; border:0; border-radius:9px; background:#ff9f43; color:#fff; font-weight:700; }
+      #toggle-text { margin:14px 0 0; line-height:1.5; }
+      #status { overflow-wrap:anywhere; text-align:center; }
+      @media(max-width:600px) { body { padding:24px 12px !important; } #app > .auth-card { padding:26px 20px !important; } }
     </style>
     <link rel="stylesheet" href="dashboard-layout.css?v=2026-11-16-dashboard-responsive-v1">
 
