@@ -6,6 +6,15 @@ alter table public.referral_rewards add column if not exists referrer_name text,
 alter table public.referral_rewards drop constraint if exists referral_rewards_source_type_check;
 alter table public.referral_rewards add constraint referral_rewards_source_type_check check (source_type = any (array['agency_booking'::text,'agency_package_booking'::text,'hotel_booking'::text,'driver_booking'::text]));
 
+-- Preserve existing referral attribution while filling the newly added snapshots.
+update public.referral_rewards rr
+set referrer_name=coalesce(rr.referrer_name,(select coalesce(nullif(u.raw_user_meta_data->>'full_name',''),nullif(u.raw_user_meta_data->>'name',''),nullif(p.company_name,''),u.email) from auth.users u left join public.profiles p on p.id=u.id where u.id=rr.referrer_user_id)),
+    referrer_email=coalesce(rr.referrer_email,(select u.email from auth.users u where u.id=rr.referrer_user_id)),
+    referrer_role=coalesce(rr.referrer_role,(select p.role from public.profiles p where p.id=rr.referrer_user_id)),
+    referrer_payout_phone=coalesce(rr.referrer_payout_phone,(select p.referral_payout_phone from public.profiles p where p.id=rr.referrer_user_id)),
+    referred_name=coalesce(rr.referred_name,(select coalesce(nullif(u.raw_user_meta_data->>'full_name',''),nullif(u.raw_user_meta_data->>'name',''),nullif(p.company_name,''),u.email) from auth.users u left join public.profiles p on p.id=u.id where u.id=rr.referred_user_id)),
+    referred_email=coalesce(rr.referred_email,(select u.email from auth.users u where u.id=rr.referred_user_id));
+
 create or replace function public.create_referral_reward(p_source_type text,p_source_booking_id text,p_referred_user_id uuid,p_payment_amount numeric,p_platform_rate numeric)
 returns void language plpgsql security definer set search_path='pg_catalog','public','auth' as $$
 declare v_referrer_id uuid; v_booking_amount numeric(12,2):=0; v_platform_rate numeric(8,6):=0.15; v_platform_commission numeric(12,2):=0; v_reward numeric(12,2):=0; v_referrer_name text; v_referrer_email text; v_referrer_role text; v_referrer_phone text; v_referred_name text; v_referred_email text;
