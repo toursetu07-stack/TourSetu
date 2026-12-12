@@ -810,32 +810,16 @@ async function getMyReferralCode() {
     return data;
 }
 
-async function openReferralPayoutContactBox() { return window.TourSetuReferralPayout?.open(getClient()); }
+async function openReferralPayoutContactBox(action, link) { return window.TourSetuReferralPayout?.open(getClient(), { action, link }); }
 window.copyMyReferralLink = async function() {
     const input = document.getElementById('toursetu-referral-link');
-    if (!input) return;
-    try {
-        await navigator.clipboard.writeText(input.value);
-    } catch (e) {
-        input.select();
-        document.execCommand('copy');
-    }
-    await openReferralPayoutContactBox();
+    if (!input || !input.value || input.value === 'Generating...') return;
+    await openReferralPayoutContactBox('copy', input.value);
 };
 window.shareMyReferralLink = async function() {
     const input = document.getElementById('toursetu-referral-link');
-    if (!input) return;
-    const link = input.value;
-    try {
-        if (navigator.share) {
-            await navigator.share({title:'Join TourSetu',text:'Join TourSetu using my referral link.',url:link});
-        } else {
-            await navigator.clipboard.writeText(link);
-        }
-    } catch (e) {
-        // Share-sheet cancellation is not an error; still show the payout contact box.
-    }
-    await openReferralPayoutContactBox();
+    if (!input || !input.value || input.value === 'Generating...') return;
+    await openReferralPayoutContactBox('share', input.value);
 };
 
 window.toggleDashboardUtilityMenu = async function(forceOpen) {
